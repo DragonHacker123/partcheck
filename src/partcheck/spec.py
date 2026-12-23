@@ -214,7 +214,8 @@ class Spec:
         path = Path(path)
         suffix = path.suffix.lower()
         if suffix not in (".toml", ".json"):
-            raise SpecError(f"spec file must be .toml or .json, got {path.name!r}")
+            hint = " Use CheckFile.load for YAML" if suffix in (".yaml", ".yml") else ""
+            raise SpecError(f"spec file must be .toml or .json, got {path.name!r}.{hint}")
         text = path.read_text(encoding="utf-8")
         try:
             data = tomllib.loads(text) if suffix == ".toml" else json.loads(text)

@@ -10,17 +10,14 @@ from pathlib import Path
 import numpy as np
 
 from . import ccx, loads
-from ._validate import positive
-from .errors import MeshError, SpecError
+from .errors import MeshError, SelectionError, SpecError
 from .geometry import Part, load_step, select_faces, singular_edges
 from .mesh import Floats, Ints, Mesh, mesh_part
 from .report import CheckResult, MeshLevel, Report, Verdict
-from .spec import ForceLoad, Spec
+from .settings import MIN_LEVELS, Settings
+from .spec import FaceSelector, ForceLoad, Spec
 from .tools import Tool, find_ccx, find_gmsh
 
-# This many meshes in a row must agree. With only two, a stress that is still
-# growing can look settled by luck, because meshes differ in detail.
-MIN_LEVELS = 3
 # A mesh only counts if it has this many times the nodes of the one before.
 # Small features can fix the element size, and two meshes that are nearly the
 # same agree without proving anything. Refining by 1.5 multiplies the nodes by
@@ -29,41 +26,6 @@ _MIN_GROWTH = 1.4
 # Second-order tetrahedra per 360 degrees of arc on the first mesh. Each spans
 # 30 degrees, and the count goes up with every refinement.
 _FIRST_PER_CIRCLE = 12
-
-
-@dataclass(frozen=True, kw_only=True)
-class Settings:
-    """How hard to try, and how settled is settled.
-
-    The tolerances are the largest relative change allowed between meshes. With
-    a refinement ratio of 1.5, the peak stress at a sharp right-angled internal
-    corner grows by about 20% per mesh, and at a clamped edge by about 12%, so
-    a 5% tolerance tells both apart from a stress that is settling.
-    """
-
-    first_size_mm: float | None = None
-    refinement_ratio: float = 1.5
-    max_levels: int = 6
-    max_nodes: int = 100_000
-    stress_tolerance: float = 0.05
-    displacement_tolerance: float = 0.02
-    frequency_tolerance: float = 0.01
-    timeout_s: float = 1800.0
-
-    def __post_init__(self) -> None:
-        if self.first_size_mm is not None:
-            positive(self.first_size_mm, "first_size_mm")
-        positive(self.timeout_s, "timeout_s")
-        # Meshes that are nearly the same would agree without having converged.
-        if not 1.3 <= positive(self.refinement_ratio, "refinement_ratio") <= 3:
-            raise SpecError(f"refinement_ratio must be from 1.3 to 3, got {self.refinement_ratio}")
-        if type(self.max_levels) is not int or self.max_levels < MIN_LEVELS:
-            raise SpecError(f"max_levels must be a whole number of at least {MIN_LEVELS}")
-        if type(self.max_nodes) is not int or self.max_nodes < 1:
-            raise SpecError("max_nodes must be a whole number of at least 1")
-        for name in ("stress_tolerance", "displacement_tolerance", "frequency_tolerance"):
-            if positive(getattr(self, name), name) > 0.1:
-                raise SpecError(f"{name} must not be above 0.1 (10%)")
 
 
 @dataclass
@@ -114,8 +76,10 @@ class _Run:
     def __init__(self, part: Part, spec: Spec, settings: Settings, gmsh: Tool, ccx_tool: Tool) -> None:
         self.part, self.spec, self.settings = part, spec, settings
         self.gmsh, self.ccx = gmsh, ccx_tool
-        self.fixture_faces = [select_faces(part, fixture.faces) for fixture in spec.fixtures]
-        self.load_faces = [select_faces(part, load.faces) for load in spec.loads]
+        self.fixture_faces = [
+            _select(part, fixture.faces, f"fixtures[{i}]") for i, fixture in enumerate(spec.fixtures)
+        ]
+        self.load_faces = [_select(part, load.faces, f"loads[{i}]") for i, load in enumerate(spec.loads)]
         fixed_faces = [face for faces in self.fixture_faces for face in faces]
         self.singular_edges = singular_edges(part, fixed_faces)
         self.stress = _Quantity(settings.stress_tolerance)
@@ -345,6 +309,13 @@ def overall(verdicts: list[Verdict]) -> Verdict:
     if Verdict.INCONCLUSIVE in verdicts:
         return Verdict.INCONCLUSIVE
     return Verdict.PASS
+
+
+def _select(part: Part, selector: FaceSelector, where: str) -> list[int]:
+    try:
+        return select_faces(part, selector)
+    except SelectionError as error:
+        raise SelectionError(f"{where}: {error}") from error
 
 
 def _first_size(part: Part, settings: Settings) -> float:
