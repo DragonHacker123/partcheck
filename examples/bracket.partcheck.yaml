@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/DragonHacker123/partcheck/main/src/partcheck/partcheck-v1.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/opensourcedragon/partcheck/main/src/partcheck/partcheck-v1.schema.json
 #
 # An L-shaped bracket, hanging from a ceiling by the top of its upright
 # and carrying a load on its foot. Run it with:

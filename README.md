@@ -36,7 +36,7 @@ explains how it works and where it can mislead you.
 3. Get the example, and list the faces of its part:
 
    ```bash
-   git clone https://github.com/DragonHacker123/partcheck
+   git clone https://github.com/opensourcedragon/partcheck
    cd partcheck
    partcheck inspect examples/bracket.step
    ```
@@ -69,7 +69,7 @@ explains how it works and where it can mislead you.
 Python 3.12 or newer:
 
 ```bash
-pip install git+https://github.com/DragonHacker123/partcheck
+pip install git+https://github.com/opensourcedragon/partcheck
 ```
 
 ### Installing Gmsh and CalculiX
