@@ -4,37 +4,62 @@ Strength-test a CAD part. Give it a STEP file and a spec: the material, how the
 part is held, how it is loaded and what it must withstand. It answers **pass**,
 **fail** or **inconclusive**, with the numbers behind the answer.
 
-```python
-from partcheck import Spec, check
-
-report = check("bracket.step", Spec.from_file("bracket.toml"))
-print(report.verdict)  # Verdict.PASS
-print(report)  # every check, every mesh, every warning
-report.to_dict()  # the same as plain data, ready for JSON
+```yaml
+# bracket.partcheck.yaml
+part: bracket.step
+material: aluminium-6061-t6
+fix: top
+load: {faces: right, force: [0, 0, -100]}
+require:
+  safety_factor: ">= 2"
+  max_displacement: "<= 1 mm"
 ```
 
-```toml
-# bracket.toml
-material = "aluminium-6061-t6"
-
-[[fixtures]]
-faces = { at = "zmax" }
-
-[[loads]]
-type = "force"
-faces = { at = "xmax" }
-force_n = [0, 0, -100]
-
-[requirements]
-min_safety_factor = 2
-max_displacement_mm = 1
-min_frequency_hz = 100
+```bash
+partcheck run bracket.partcheck.yaml
 ```
 
 It covers one solid part, linear static analysis and natural frequencies. It
 does not cover assemblies, contact, plasticity, buckling, fatigue or fluids. It is
 an aid to judgement, not a certification. [docs/method.md](docs/method.md)
 explains how it works and where it can mislead you.
+
+## Quickstart
+
+1. Install partcheck, Gmsh and CalculiX: see [Installing](#installing).
+2. Check that they work:
+
+   ```bash
+   partcheck doctor
+   ```
+
+3. Get the example, and list the faces of its part:
+
+   ```bash
+   git clone https://github.com/DragonHacker123/partcheck
+   cd partcheck
+   partcheck inspect examples/bracket.step
+   ```
+
+   The last column is a selector for each face, ready to copy into a check file.
+
+4. Run the check. This takes about half a minute:
+
+   ```bash
+   partcheck run examples/bracket.partcheck.yaml
+   ```
+
+   ```text
+   examples/bracket.partcheck.yaml: PASS (aluminium-6061-t6)
+     safety factor of at least 2 (peak von Mises stress): pass: 28.53 MPa (+/- 1.1), limit 120 MPa. ...
+     maximum displacement: pass: 0.2968 mm (+/- 0.0011), limit 0.5 mm. Settled to within 0.4%.
+     first natural frequency: pass: 781 Hz (+/- 2.1), limit 200 Hz. Settled to within 0.3%.
+     safety factor: 8.41
+     ...
+   ```
+
+5. Copy [the example](examples/bracket.partcheck.yaml) and change it to suit your part.
+   [docs/check-files.md](docs/check-files.md) describes every key.
 
 ## Installing
 
@@ -72,60 +97,88 @@ CalculiX uses one processor core unless you set `OMP_NUM_THREADS`.
 later, but the metadata of the `gmsh` 5.0.0 package on PyPI says AGPL-3.0 or
 later. Check which applies before you redistribute it or offer it over a network.
 
-## Writing a spec
+## The command line
 
-Specs can be TOML, JSON, a dictionary (`Spec.from_dict`) or the Python classes.
-They are plain data: loading one never runs code from it. A key that partcheck
-does not know is an error, so a typing mistake cannot be ignored silently.
+| Command | What it does |
+|---|---|
+| `partcheck run <specs...>` | checks each part, and prints a summary, or JSON with `--json` |
+| `partcheck inspect <part.step>` | lists the faces: index, type, area, centre and a selector |
+| `partcheck materials` | lists the built-in materials and their properties |
+| `partcheck doctor` | finds Gmsh and CalculiX, and gives each a small job to do |
 
-**Units** are in the names: millimetres, newtons, megapascals, hertz, kg/m³.
-STEP files in other units are converted.
+| Exit code | Meaning |
+|---|---|
+| 0 | **pass**: every requirement of every spec is met |
+| 1 | **fail**: a requirement is not met |
+| 2 | **inconclusive**: a result is too uncertain to call |
+| 3 | **error**: a check could not be carried out, or the command was wrong |
 
-**Material**: a built-in name, or your own values.
+If specs differ, the worst decides: error, then fail, then inconclusive. The commands
+other than `run` exit with 0 or 3.
 
-| Name | Yield, MPa | E, MPa | Yield is the minimum from |
-|---|---|---|---|
-| `steel-s235` | 235 | 210 000 | EN 10025-2, up to 16 mm thick |
-| `steel-s355` | 355 | 210 000 | EN 10025-2, up to 16 mm thick |
-| `stainless-304` | 205 | 193 000 | ASTM A240 |
-| `aluminium-6061-t6` | 240 | 68 900 | ASTM B209M |
-| `titanium-ti6al4v` | 828 | 113 800 | ASTM B265 Grade 5, annealed |
+With `--json`, standard output is one object: the overall `verdict`, and `results` with
+the `spec`, `part`, `verdict`, `error` and `report` of each spec.
 
-An unknown name is an error. There is never a default material.
+## pytest
 
-```toml
-[material]
-name = "supplier batch 12"
-youngs_modulus_mpa = 71000
-poissons_ratio = 0.33
-density_kg_m3 = 2700
-yield_strength_mpa = 260
+With partcheck installed, pytest collects every file named `*.partcheck.yaml` as a test.
+There is nothing to configure.
+
+```bash
+pytest
 ```
 
-**Faces** are chosen by describing them. A face must meet every criterion given.
+To check a part from a Python test, use the `partcheck_run` fixture. The test fails unless
+the part passes. Paths are relative to the test file.
 
-| Key | Meaning |
-|---|---|
-| `at` | lies flat on a side of the bounding box: `xmin`, `xmax`, `ymin`, ... |
-| `kind` | `plane`, `cylinder`, `cone`, `sphere` or `torus` |
-| `normal` | flat, and facing this way, such as `[0, 0, 1]` |
-| `radius_mm` | cylinder or sphere of this radius |
-| `nearest_mm` | of the faces left, the one closest to this point |
-| `count` | the number of faces you expect; any other number is an error |
+```python
+def test_bracket(partcheck_run):
+    report = partcheck_run("bracket.partcheck.yaml")
+    assert report.safety_factor < 10  # not needlessly heavy
+```
 
-If nothing matches, the error lists every face of the part.
+It also takes a STEP file with a `Spec`: `partcheck_run("bracket.step", spec)`.
 
-**Fixtures** hold faces still along `axes`, by default all of `["x", "y", "z"]`. Use
-one axis for a frictionless support or a symmetry plane.
+An **inconclusive** result fails the test. To get a warning instead, run pytest with
+`--partcheck-inconclusive=warn`, or set `partcheck_inconclusive = "warn"` in your pytest
+configuration. If Gmsh or CalculiX is missing, every check is an error, never a skip.
 
-**Loads** are of two types:
+## From Python
 
-- `force`: a total `force_n = [x, y, z]`, spread evenly over the area.
-- `pressure`: `pressure_mpa`, acting along the local normal at every point.
-  Positive pushes into the material.
+```python
+from partcheck import CheckFile, Spec, check
 
-**Requirements**: at least one of `min_safety_factor` (yield strength over peak von
-Mises stress), `max_displacement_mm` and `min_frequency_hz`.
+report = CheckFile.load("bracket.partcheck.yaml").run()
+report = check("bracket.step", Spec.from_file("bracket.toml"))
+
+print(report.verdict)  # Verdict.PASS
+print(report)  # every check, every mesh, every warning
+report.to_dict()  # the same as plain data, ready for JSON
+```
+
+A `Spec` is everything except the part. Build one with the Python classes, `Spec.from_dict`,
+or `Spec.from_file` for TOML or JSON. Its names differ from those in a check file, because
+each carries its unit: `force_n`, `radius_mm`, `min_frequency_hz`.
+
+```toml
+# bracket.toml
+material = "aluminium-6061-t6"
+
+[[fixtures]]
+faces = { at = "zmax" }
+
+[[loads]]
+type = "force"
+faces = { at = "xmax" }
+force_n = [0, 0, -100]
+
+[requirements]
+min_safety_factor = 2
+max_displacement_mm = 1
+min_frequency_hz = 100
+```
+
+A check that cannot be carried out raises a `PartcheckError` and gives no verdict.
 
 ## Reading the answer
 
@@ -139,10 +192,8 @@ spread between those three is the uncertainty of each result.
 A sharp internal corner is always inconclusive if the stress peaks there, because
 in theory that stress is infinite. Model the fillet that the real part has.
 
-`Settings` controls the tolerances and the largest mesh. The default limit is
-100 000 nodes, which took 80 s and 2.3 GB of memory for a small bracket.
-
-A check that cannot be carried out raises a `PartcheckError` and gives no verdict.
+The largest mesh is 100 000 nodes unless you change it, with `settings` in a check file or
+`Settings` in Python. That took 80 s and 2.3 GB of memory for a small bracket.
 
 ## Developing
 

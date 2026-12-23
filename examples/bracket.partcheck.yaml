@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/DragonHacker123/partcheck/main/src/partcheck/partcheck-v1.schema.json
+#
+# An L-shaped bracket, hanging from a ceiling by the top of its upright
+# and carrying a load on its foot. Run it with:
+#
+#   partcheck run examples/bracket.partcheck.yaml
+
+version: 1
+part: bracket.step
+material: aluminium-6061-t6
+
+fix: top
+
+load:
+  # Something heavy stands on the foot: 100 N downwards, spread over its top.
+  - faces: {nearest: [30.5, 10, 6]}
+    force: [0, 0, -100]
+  # The bolt through the foot presses outwards on its hole.
+  - faces: {radius: 4 mm}
+    pressure: 0.5 MPa
+
+require:
+  safety_factor: ">= 2"
+  max_displacement: "<= 0.5 mm"
+  first_frequency: ">= 200 Hz"

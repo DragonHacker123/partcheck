@@ -78,8 +78,9 @@ jobs:
 
       - run: python -m pip install --upgrade pip
       - run: python -m pip install . --group dev
-      - name: Show the tools that will be tested
-        run: >-
-          python -c "from partcheck.tools import find_ccx, find_gmsh;
-          [print(t.command, t.version()) for t in (find_ccx(), find_gmsh())]"
+      - name: Check the tools that will be tested
+        run: partcheck doctor
       - run: python -m pytest -v --durations=10
+      # What a user would do first, with the installed package and the real solver.
+      - run: partcheck run examples/bracket.partcheck.yaml
+      - run: python -m pytest -v examples

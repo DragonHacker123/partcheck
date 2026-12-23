@@ -5,11 +5,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
+from typing import get_args
 
 import build123d as bd
 
 from .errors import GeometryError, SelectionError
-from .spec import FaceSelector
+from .spec import FaceSelector, Side
 
 _KINDS = {
     "plane": bd.GeomType.PLANE,
@@ -126,20 +127,89 @@ def singular_edges(part: Part, fixture_faces: Iterable[int]) -> list[bd.Edge]:
     return found
 
 
+@dataclass(frozen=True)
+class FaceInfo:
+    """What a person needs to know to pick this face. ``centre`` is the centroid."""
+
+    index: int
+    kind: str
+    area_mm2: float
+    centre_mm: tuple[float, float, float]
+    normal: tuple[float, float, float] | None
+    radius_mm: float | None
+
+
+def face_info(part: Part) -> list[FaceInfo]:
+    found = []
+    for i, face in enumerate(part.faces):
+        flat = face.geom_type == bd.GeomType.PLANE
+        centre = face.center(bd.CenterOf.MASS)
+        found.append(
+            FaceInfo(
+                index=i,
+                kind=face.geom_type.name.lower(),
+                area_mm2=face.area,
+                centre_mm=(centre.X, centre.Y, centre.Z),
+                normal=_xyz(face.normal_at()) if flat else None,
+                radius_mm=None if flat else face.radius,
+            )
+        )
+    return found
+
+
 def describe_faces(part: Part) -> str:
     """One line per face, to help write a selector."""
     lines = []
-    for i, face in enumerate(part.faces):
-        centre = face.center(bd.CenterOf.MASS)
-        text = f"  {i}: {face.geom_type.name.lower()}"
-        if face.geom_type == bd.GeomType.PLANE:
-            n = face.normal_at()
-            text += f" normal=({n.X:.3g}, {n.Y:.3g}, {n.Z:.3g})"
-        elif face.radius is not None:
-            text += f" radius={face.radius:.6g}"
-        text += f" centre=({centre.X:.5g}, {centre.Y:.5g}, {centre.Z:.5g}) area={face.area:.5g}"
+    for face in face_info(part):
+        text = f"  {face.index}: {face.kind}"
+        if face.normal is not None:
+            text += " normal=({:.3g}, {:.3g}, {:.3g})".format(*face.normal)
+        elif face.radius_mm is not None:
+            text += f" radius={face.radius_mm:.6g}"
+        text += " centre=({:.5g}, {:.5g}, {:.5g})".format(*face.centre_mm) + f" area={face.area_mm2:.5g}"
         lines.append(text)
     return "\n".join(lines)
+
+
+def suggest_selectors(part: Part) -> list[FaceSelector | None]:
+    """For each face, a selector that picks it and nothing else.
+
+    A side of the bounding box if the face is the only one there, otherwise a
+    point on the face. None if no point tried is clearly closest to the face.
+    """
+    alone: dict[int, FaceSelector] = {}
+    for side in get_args(Side):
+        there = [i for i, face in enumerate(part.faces) if _lies_on_side(part, face, side)]
+        if len(there) == 1:
+            alone[there[0]] = FaceSelector(at=side)
+    boxes = [face.bounding_box() for face in part.faces]
+    return [alone.get(i) or _nearest_selector(part, i, boxes) for i in range(len(part.faces))]
+
+
+def _nearest_selector(part: Part, index: int, boxes: list[bd.BoundBox]) -> FaceSelector | None:
+    # The centroid is no use here: that of a round hole is in the air, and may
+    # be closer to another face. So may the middle of a face with a hole in it.
+    for u, v in ((0.5, 0.5), (0.25, 0.25), (0.75, 0.75), (0.25, 0.75), (0.75, 0.25), (0.05, 0.05)):
+        x, y, z = (round(value, 3) + 0.0 for value in _xyz(part.faces[index].position_at(u, v)))
+        point = (x, y, z)
+        # Only a face whose bounding box is this close can be as close itself.
+        reach = part.faces[index].distance_to(bd.Vector(*point)) + 2 * _POSITION_TOL * part.diagonal
+        near = [i for i, box in enumerate(boxes) if i == index or _box_distance(box, point) <= reach]
+        try:
+            if _nearest(part, near, point) == index:
+                return FaceSelector(nearest_mm=point)
+        except SelectionError:
+            continue
+    return None
+
+
+def _box_distance(box: bd.BoundBox, point: tuple[float, float, float]) -> float:
+    low, high = _xyz(box.min), _xyz(box.max)
+    return math.hypot(*(max(a - p, 0.0, p - b) for a, p, b in zip(low, point, high, strict=True)))
+
+
+def _xyz(vector: bd.Vector) -> tuple[float, float, float]:
+    return (vector.X, vector.Y, vector.Z)
 
 
 def _matches(part: Part, face: bd.Face, selector: FaceSelector) -> bool:

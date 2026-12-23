@@ -1,0 +1,669 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/DragonHacker123/partcheck/main/src/partcheck/partcheck-v1.schema.json",
+  "title": "partcheck check file, format version 1",
+  "description": "A CAD part, how it is held and loaded, and what it must withstand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "part",
+    "material",
+    "fix",
+    "require"
+  ],
+  "if": {
+    "properties": {
+      "require": {
+        "anyOf": [
+          {
+            "required": [
+              "safety_factor"
+            ]
+          },
+          {
+            "required": [
+              "max_displacement"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "load"
+    ]
+  },
+  "properties": {
+    "version": {
+      "description": "Version of this format. 1 if left out.",
+      "type": "integer",
+      "const": 1
+    },
+    "part": {
+      "description": "The STEP file, relative to the folder of this file.",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "material": {
+      "description": "A built-in material, or the properties of your own.",
+      "anyOf": [
+        {
+          "enum": [
+            "steel-s235",
+            "steel-s355",
+            "stainless-304",
+            "aluminium-6061-t6",
+            "titanium-ti6al4v"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "youngs_modulus",
+            "poissons_ratio",
+            "density",
+            "yield_strength"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "youngs_modulus": {
+              "$ref": "#/$defs/positive_pressure",
+              "description": "Stiffness. A bare number is in MPa. Units: MPa, Pa, kPa, GPa, N/mm2, N/mm^2, bar, psi, ksi."
+            },
+            "poissons_ratio": {
+              "$ref": "#/$defs/number",
+              "description": "From 0 up to, but not including, 0.5."
+            },
+            "density": {
+              "description": "A bare number is in kg/m3. Units: kg/m3, kg/m^3, g/cm3, g/cm^3.",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(kg/m3|kg/m\\^3|g/cm3|g/cm\\^3)?\\s*$"
+                }
+              ]
+            },
+            "yield_strength": {
+              "$ref": "#/$defs/positive_pressure",
+              "description": "A bare number is in MPa. Units: MPa, Pa, kPa, GPa, N/mm2, N/mm^2, bar, psi, ksi."
+            }
+          }
+        }
+      ]
+    },
+    "fix": {
+      "description": "How the part is held: one fixture or a list of them.",
+      "if": {
+        "type": "array"
+      },
+      "then": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/fixture"
+        },
+        "minItems": 1
+      },
+      "else": {
+        "$ref": "#/$defs/fixture"
+      }
+    },
+    "load": {
+      "description": "The loads: one or a list. Needed unless only first_frequency is required.",
+      "if": {
+        "type": "array"
+      },
+      "then": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/load"
+        },
+        "minItems": 1
+      },
+      "else": {
+        "$ref": "#/$defs/load"
+      }
+    },
+    "require": {
+      "description": "What the part must achieve. At least one.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "safety_factor": {
+          "description": "Yield strength over peak von Mises stress. At least 1.",
+          "type": "string",
+          "pattern": "^\\s*>=\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*$",
+          "examples": [
+            ">= 2"
+          ]
+        },
+        "max_displacement": {
+          "description": "The largest movement anywhere. A bare number is in mm. Units: mm, um, cm, m, in.",
+          "type": "string",
+          "pattern": "^\\s*<=\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(mm|um|cm|m|in)?\\s*$",
+          "examples": [
+            "<= 0.5 mm"
+          ]
+        },
+        "first_frequency": {
+          "description": "The first natural frequency of the held, unloaded part. A bare number is in Hz. Units: Hz, kHz.",
+          "type": "string",
+          "pattern": "^\\s*>=\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(Hz|kHz)?\\s*$",
+          "examples": [
+            ">= 100 Hz"
+          ]
+        }
+      }
+    },
+    "settings": {
+      "description": "Limits on the effort spent.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_nodes": {
+          "description": "The largest mesh to solve. 100000 if left out.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout": {
+          "description": "For each run of Gmsh or CalculiX. 30 min if left out. A bare number is in s. Units: s, min, h.",
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(s|min|h)?\\s*$"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "number": {
+      "description": "A number without a unit.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\s*[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*$"
+        }
+      ]
+    },
+    "length": {
+      "description": "A bare number is in mm. Units: mm, um, cm, m, in.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\s*[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(mm|um|cm|m|in)?\\s*$"
+        }
+      ]
+    },
+    "positive_length": {
+      "description": "A bare number is in mm. Units: mm, um, cm, m, in.",
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(mm|um|cm|m|in)?\\s*$"
+        }
+      ]
+    },
+    "force": {
+      "description": "A bare number is in N. Units: N, kN, MN, kgf, lbf.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\s*[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(N|kN|MN|kgf|lbf)?\\s*$"
+        }
+      ]
+    },
+    "pressure": {
+      "description": "A bare number is in MPa. Units: MPa, Pa, kPa, GPa, N/mm2, N/mm^2, bar, psi, ksi.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\s*[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(MPa|Pa|kPa|GPa|N/mm2|N/mm\\^2|bar|psi|ksi)?\\s*$"
+        }
+      ]
+    },
+    "positive_pressure": {
+      "description": "A bare number is in MPa. Units: MPa, Pa, kPa, GPa, N/mm2, N/mm^2, bar, psi, ksi.",
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\s*[+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?\\s*(MPa|Pa|kPa|GPa|N/mm2|N/mm\\^2|bar|psi|ksi)?\\s*$"
+        }
+      ]
+    },
+    "side": {
+      "description": "Flat faces on that side of the part's bounding box. Z is up, and the front is at the lowest Y.",
+      "enum": [
+        "xmin",
+        "xmax",
+        "ymin",
+        "ymax",
+        "zmin",
+        "zmax",
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "front",
+        "back"
+      ]
+    },
+    "faces": {
+      "description": "Which faces: a side of the part's bounding box, or criteria that must all be met.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/side"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/side"
+            },
+            "kind": {
+              "description": "The type of surface.",
+              "enum": [
+                "plane",
+                "cylinder",
+                "cone",
+                "sphere",
+                "torus"
+              ]
+            },
+            "normal": {
+              "description": "Flat faces that face this way, to within one degree. Any length.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "radius": {
+              "$ref": "#/$defs/positive_length",
+              "description": "Cylinders and spheres of this radius. A bare number is in mm. Units: mm, um, cm, m, in."
+            },
+            "nearest": {
+              "description": "Of the faces left, the one closest to this point.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/length"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "count": {
+              "description": "How many faces must match. Any other number is an error.",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "at"
+              ]
+            },
+            {
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "required": [
+                "normal"
+              ]
+            },
+            {
+              "required": [
+                "radius"
+              ]
+            },
+            {
+              "required": [
+                "nearest"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "fixture": {
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "faces"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "at"
+                  ]
+                },
+                {
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "required": [
+                    "normal"
+                  ]
+                },
+                {
+                  "required": [
+                    "radius"
+                  ]
+                },
+                {
+                  "required": [
+                    "nearest"
+                  ]
+                },
+                {
+                  "required": [
+                    "count"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "faces"
+                  ]
+                }
+              ]
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "at"
+                ]
+              },
+              {
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "normal"
+                ]
+              },
+              {
+                "required": [
+                  "radius"
+                ]
+              },
+              {
+                "required": [
+                  "nearest"
+                ]
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "faces": {
+            "$ref": "#/$defs/faces"
+          },
+          "at": {
+            "$ref": "#/$defs/side"
+          },
+          "kind": {
+            "description": "The type of surface.",
+            "enum": [
+              "plane",
+              "cylinder",
+              "cone",
+              "sphere",
+              "torus"
+            ]
+          },
+          "normal": {
+            "description": "Flat faces that face this way, to within one degree. Any length.",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "radius": {
+            "$ref": "#/$defs/positive_length",
+            "description": "Cylinders and spheres of this radius. A bare number is in mm. Units: mm, um, cm, m, in."
+          },
+          "nearest": {
+            "description": "Of the faces left, the one closest to this point.",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/length"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "count": {
+            "description": "How many faces must match. Any other number is an error.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "axes": {
+            "description": "The directions held. All three if left out.",
+            "type": "array",
+            "items": {
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        }
+      },
+      "else": {
+        "$ref": "#/$defs/side"
+      }
+    },
+    "load": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "faces"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "at"
+                ]
+              },
+              {
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "normal"
+                ]
+              },
+              {
+                "required": [
+                  "radius"
+                ]
+              },
+              {
+                "required": [
+                  "nearest"
+                ]
+              },
+              {
+                "required": [
+                  "count"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "faces"
+                ]
+              }
+            ]
+          },
+          "anyOf": [
+            {
+              "required": [
+                "at"
+              ]
+            },
+            {
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "required": [
+                "normal"
+              ]
+            },
+            {
+              "required": [
+                "radius"
+              ]
+            },
+            {
+              "required": [
+                "nearest"
+              ]
+            }
+          ]
+        }
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "force"
+          ]
+        },
+        {
+          "required": [
+            "pressure"
+          ]
+        }
+      ],
+      "properties": {
+        "faces": {
+          "$ref": "#/$defs/faces"
+        },
+        "at": {
+          "$ref": "#/$defs/side"
+        },
+        "kind": {
+          "description": "The type of surface.",
+          "enum": [
+            "plane",
+            "cylinder",
+            "cone",
+            "sphere",
+            "torus"
+          ]
+        },
+        "normal": {
+          "description": "Flat faces that face this way, to within one degree. Any length.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "radius": {
+          "$ref": "#/$defs/positive_length",
+          "description": "Cylinders and spheres of this radius. A bare number is in mm. Units: mm, um, cm, m, in."
+        },
+        "nearest": {
+          "description": "Of the faces left, the one closest to this point.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/length"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "count": {
+          "description": "How many faces must match. Any other number is an error.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "force": {
+          "description": "The total force [x, y, z], spread evenly over the area. A bare number is in N. Units: N, kN, MN, kgf, lbf.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/force"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "pressure": {
+          "$ref": "#/$defs/pressure",
+          "description": "Acts along the surface normal. Positive pushes into the material. A bare number is in MPa. Units: MPa, Pa, kPa, GPa, N/mm2, N/mm^2, bar, psi, ksi."
+        }
+      }
+    }
+  }
+}

@@ -69,6 +69,8 @@ class Report:
                 f"  {check.requirement}: {check.verdict.value}: {check.value:.4g} {check.unit} "
                 f"(+/- {check.uncertainty:.2g}), limit {check.limit:.4g} {check.unit}. {check.reason}"
             )
+        if self.safety_factor is not None:
+            lines.append(f"  safety factor: {self.safety_factor:.3g}")
         lines.append(f"  meshes: {len(self.levels)}, stopped because {self.stopped_because}")
         for level in self.levels:
             text = f"    {level.size_mm:.3g} mm, {level.nodes} nodes:"

@@ -10,20 +10,27 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Gmsh and CalculiX are external programs under copyleft licences. They are not
 # dependencies here on purpose: see "Installing Gmsh and CalculiX" in the README.
-dependencies = ["build123d>=0.15,<0.16", "numpy>=2"]
+dependencies = ["build123d>=0.15,<0.16", "numpy>=2", "pyyaml>=6"]
+
+[project.scripts]
+partcheck = "partcheck.cli:main"
+
+# pytest is not a dependency: only pytest itself loads this.
+[project.entry-points.pytest11]
+partcheck = "partcheck.pytest_plugin"
 
 [dependency-groups]
-dev = ["mypy>=1.15", "pytest>=8", "ruff>=0.9"]
+dev = ["jsonschema>=4", "mypy>=1.15", "pytest>=8", "ruff>=0.9", "types-pyyaml>=6"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/partcheck"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "README.md"]
+include = ["src", "tests", "docs", "examples", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers"
+addopts = "--strict-markers -p pytester"
 markers = ["solver: needs Gmsh and CalculiX to be installed"]
 
 [tool.ruff]
