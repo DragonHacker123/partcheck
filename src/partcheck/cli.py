@@ -4,15 +4,18 @@ Exit codes are part of the interface: see ``EXIT_CODES`` and the README.
 """
 
 import argparse
+import contextlib
 import json
+import math
 import sys
 import traceback
 from collections import Counter
 from collections.abc import Sequence
 from importlib.metadata import version
+from pathlib import Path
 from typing import Any, NoReturn
 
-from .checkfile import SIDE_NAMES, CheckFile
+from .checkfile import CheckFile, selector_data
 from .errors import PartcheckError
 from .materials import BUILTIN_MATERIALS
 from .report import Report
@@ -82,6 +85,25 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("part", help="a STEP file")
     add("materials", "list the built-in materials", _materials)
     add("doctor", "check that Gmsh and CalculiX are installed and working", _doctor)
+    mcp = add("mcp", "serve partcheck to AI agents over MCP, on standard input and output", _mcp)
+    mcp.add_argument(
+        "--allow-dir",
+        action="append",
+        metavar="DIR",
+        help="a folder that may be read, with everything in it; repeat for more (default: the current one)",
+    )
+    mcp.add_argument(
+        "--max-file-mb", type=positive_number, default=20, metavar="MB", help="largest STEP file (20)"
+    )
+    mcp.add_argument(
+        "--max-nodes", type=whole_number, default=100_000, metavar="N", help="largest mesh (100000)"
+    )
+    mcp.add_argument(
+        "--max-runs", type=whole_number, default=2, metavar="N", help="checks at the same time (2)"
+    )
+    mcp.add_argument(
+        "--time-limit", type=positive_number, default=900, metavar="S", help="seconds per check (900)"
+    )
     return parser
 
 
@@ -162,13 +184,54 @@ def _doctor(args: argparse.Namespace) -> int:
     return EXIT_CODES["pass" if all(result.ok for result in results) else "error"]
 
 
+def _mcp(args: argparse.Namespace) -> int:
+    folders = args.allow_dir or ["."]
+    if not args.allow_dir and Path.cwd() == Path.cwd().parent:
+        # Some clients start servers here. It would allow every file on the computer.
+        raise PartcheckError("the current folder is the root of the disk. Say what to allow with --allow-dir")
+    try:
+        from .mcp_server import Limits, serve
+    except ModuleNotFoundError as error:
+        if (error.name or "").split(".")[0] not in ("mcp", "mcp_types", "pydantic", "anyio", "PIL"):
+            raise
+        raise PartcheckError(
+            f"the MCP server needs the 'mcp' extra ({error.name} is missing). "
+            "Install it with: pip install 'partcheck[mcp]'"
+        ) from error
+    limits = Limits(
+        folders=tuple(folders),
+        max_file_mb=args.max_file_mb,
+        max_nodes=args.max_nodes,
+        max_runs=args.max_runs,
+        time_limit_s=args.time_limit,
+    )
+    with contextlib.suppress(KeyboardInterrupt):
+        serve(limits)
+    return EXIT_CODES["pass"]
+
+
+def positive_number(text: str) -> float:
+    value = float(text)
+    if not 0 < value < math.inf:
+        raise ValueError
+    return value
+
+
+def whole_number(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise ValueError
+    return value
+
+
 def _selector_text(selector: FaceSelector | None) -> str:
     """The selector as it would be written in a check file."""
     if selector is None:
         return "-"
-    if selector.nearest_mm is not None:
-        return "{nearest: [" + ", ".join(f"{value:.10g}" for value in selector.nearest_mm) + "]}"
-    return next(name for name, side in reversed(SIDE_NAMES.items()) if side == selector.at)
+    data = selector_data(selector)
+    if isinstance(data, str):
+        return data
+    return "{nearest: [" + ", ".join(f"{value:.10g}" for value in data["nearest"]) + "]}"
 
 
 def _triple(values: tuple[float, float, float], digits: int) -> str:

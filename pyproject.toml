@@ -10,7 +10,28 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Gmsh and CalculiX are external programs under copyleft licences. They are not
 # dependencies here on purpose: see "Installing Gmsh and CalculiX" in the README.
+keywords = ["cad", "calculix", "fea", "finite-element", "gmsh", "mcp", "step", "stress"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Manufacturing",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
 dependencies = ["build123d>=0.15,<0.16", "numpy>=2", "pyyaml>=6"]
+
+[project.optional-dependencies]
+# Only "partcheck mcp" needs these.
+mcp = ["anyio>=4.9", "mcp>=2.4,<3", "pillow>=11", "pydantic>=2.12"]
+
+[project.urls]
+Repository = "https://github.com/DragonHacker123/partcheck"
+Issues = "https://github.com/DragonHacker123/partcheck/issues"
+Changelog = "https://github.com/DragonHacker123/partcheck/blob/main/CHANGELOG.md"
 
 [project.scripts]
 partcheck = "partcheck.cli:main"
@@ -20,13 +41,13 @@ partcheck = "partcheck.cli:main"
 partcheck = "partcheck.pytest_plugin"
 
 [dependency-groups]
-dev = ["jsonschema>=4", "mypy>=1.15", "pytest>=8", "ruff>=0.9", "types-pyyaml>=6"]
+dev = ["build>=1", "jsonschema>=4", "mypy>=1.15", "psutil>=6", "pytest>=8", "ruff>=0.9", "types-pyyaml>=6"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/partcheck"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "examples", "README.md"]
+include = ["src", "tests", "docs", "examples", "README.md", "CHANGELOG.md", "CONTRIBUTING.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

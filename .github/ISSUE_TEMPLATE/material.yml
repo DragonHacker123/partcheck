@@ -1,0 +1,22 @@
+name: New material
+description: Ask for a built-in material
+labels: [material]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Material and condition
+      placeholder: Aluminium 7075-T6
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source of the minimum yield strength
+      description: Standard, edition and table, with the thickness it applies to. Needed before it can be added.
+    validations:
+      required: true
+  - type: textarea
+    id: properties
+    attributes:
+      label: Young's modulus, Poisson's ratio and density, with their source

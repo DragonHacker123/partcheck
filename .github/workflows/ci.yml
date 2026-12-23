@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e . --group dev
+      - run: python -m pip install -e .[mcp] --group dev
       - run: ruff format --check .
       - run: ruff check .
       - run: mypy
@@ -78,10 +78,24 @@ jobs:
         run: sudo apt-get install -y gmsh
 
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install . --group dev
+      - run: python -m pip install .[mcp] --group dev
       - name: Check the tools that will be tested
         run: partcheck doctor
       - run: python -m pytest -v --durations=10
       # What a user would do first, with the installed package and the real solver.
       - run: partcheck run examples/bracket.partcheck.yaml
       - run: python -m pytest -v examples
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Install the wheel in a clean environment, without and with the extra
+        run: .github/check-wheel.sh
