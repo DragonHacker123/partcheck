@@ -111,7 +111,9 @@ def solvers(temp: Path) -> list[psutil.Process]:
     found = []
     for process in psutil.process_iter():
         try:
-            if Path(process.cwd()).is_relative_to(temp.resolve()):
+            # Each job has a folder in here. On Windows, partcheck.exe starts the server and then
+            # waits in the temporary folder itself.
+            if temp.resolve() in Path(process.cwd()).parents:
                 found.append(process)
         except (psutil.Error, OSError):
             continue
@@ -524,7 +526,7 @@ def test_nothing_is_left_when_the_server_goes(parts, temp, ending):
         if ending == "kill":
             # The command may be a launcher with the real server below it, as on Windows.
             for process in [*psutil.Process(server.pid).children(), psutil.Process(server.pid)]:
-                if not Path(process.cwd()).is_relative_to(temp.resolve()):
+                if process not in solvers(temp):
                     process.kill()
         else:
             server.stdin.close()

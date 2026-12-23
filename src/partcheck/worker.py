@@ -75,7 +75,11 @@ def _exit_with_the_server(wire_in: BinaryIO) -> None:
     tools.stop_all()
     # The server deletes this folder too, unless it is dead.
     folder = Path.cwd()
-    os.chdir(folder.parent)  # Windows cannot delete the current folder
+    # Windows cannot delete the current folder, nor a file that is open: the log is in there.
+    os.chdir(folder.parent)
+    nothing = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(nothing, 1)
+    os.dup2(nothing, 2)
     for _ in range(50):  # the main thread may still be writing a file
         shutil.rmtree(folder, ignore_errors=True)
         if not folder.exists():
