@@ -2,7 +2,7 @@
 #
 # There is no password or token. PyPI trusts this workflow, once its owner has added it at
 # https://pypi.org/manage/account/publishing/ with these values:
-#   project partcheck, owner DragonHacker123, repository partcheck,
+#   project partcheck, owner opensourcedragon, repository partcheck,
 #   workflow release.yml, environment pypi
 name: Release
 

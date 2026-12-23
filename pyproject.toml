@@ -29,9 +29,9 @@ dependencies = ["build123d>=0.15,<0.16", "numpy>=2", "pyyaml>=6"]
 mcp = ["anyio>=4.9", "mcp>=2.4,<3", "pillow>=11", "pydantic>=2.12"]
 
 [project.urls]
-Repository = "https://github.com/DragonHacker123/partcheck"
-Issues = "https://github.com/DragonHacker123/partcheck/issues"
-Changelog = "https://github.com/DragonHacker123/partcheck/blob/main/CHANGELOG.md"
+Repository = "https://github.com/opensourcedragon/partcheck"
+Issues = "https://github.com/opensourcedragon/partcheck/issues"
+Changelog = "https://github.com/opensourcedragon/partcheck/blob/main/CHANGELOG.md"
 
 [project.scripts]
 partcheck = "partcheck.cli:main"

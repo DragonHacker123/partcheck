@@ -41,7 +41,7 @@ def test_every_material_is_documented_with_a_source(material):
 
 def test_links_between_documents_work():
     """On PyPI, the README has no files around it, so its links are full addresses."""
-    base = "https://github.com/DragonHacker123/partcheck/blob/main/"
+    base = "https://github.com/opensourcedragon/partcheck/blob/main/"
     for document in [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]:
         for link in re.findall(r"\]\(([^)\s]+)\)", document.read_text(encoding="utf-8")):
             path = link.split("#")[0]

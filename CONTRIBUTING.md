@@ -11,7 +11,7 @@ source, a tolerance needs a reason, and "inconclusive" is better than a guess.
 Install [Gmsh and CalculiX](README.md#installing-gmsh-and-calculix), then:
 
 ```bash
-git clone https://github.com/DragonHacker123/partcheck
+git clone https://github.com/opensourcedragon/partcheck
 cd partcheck
 pip install -e ".[mcp]" --group dev
 partcheck doctor

@@ -38,7 +38,7 @@ static analysis and natural frequencies, and a pass means only that. Read the
 3. Get the example, and list the faces of its part:
 
    ```bash
-   git clone https://github.com/DragonHacker123/partcheck
+   git clone https://github.com/opensourcedragon/partcheck
    cd partcheck
    partcheck inspect examples/bracket.step
    ```
@@ -60,21 +60,21 @@ static analysis and natural frequencies, and a pass means only that. Read the
      ...
    ```
 
-5. Copy [the example](https://github.com/DragonHacker123/partcheck/blob/main/examples/bracket.partcheck.yaml) and change it to suit your part.
-   [docs/check-files.md](https://github.com/DragonHacker123/partcheck/blob/main/docs/check-files.md) describes every key.
+5. Copy [the example](https://github.com/opensourcedragon/partcheck/blob/main/examples/bracket.partcheck.yaml) and change it to suit your part.
+   [docs/check-files.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/check-files.md) describes every key.
 
 ## Installing
 
 Python 3.12 or newer:
 
 ```bash
-pip install git+https://github.com/DragonHacker123/partcheck
+pip install git+https://github.com/opensourcedragon/partcheck
 ```
 
 With the MCP server for AI agents:
 
 ```bash
-pip install "partcheck[mcp] @ git+https://github.com/DragonHacker123/partcheck"
+pip install "partcheck[mcp] @ git+https://github.com/opensourcedragon/partcheck"
 ```
 
 partcheck is not on PyPI yet.
@@ -200,7 +200,7 @@ If you use `PARTCHECK_CCX` or `PARTCHECK_GMSH`, or have changed `PATH`, set them
 with `"env": {"PARTCHECK_CCX": "/path/to/ccx"}`.
 
 The server never changes your files and runs no code from them. It reads only STEP and check
-files inside the allowed folders. [docs/mcp.md](https://github.com/DragonHacker123/partcheck/blob/main/docs/mcp.md) covers the limits, security and
+files inside the allowed folders. [docs/mcp.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/mcp.md) covers the limits, security and
 long runs.
 
 ## From Python
@@ -269,7 +269,7 @@ result over theory.
 | Thick cylinder, internal pressure | peak von Mises stress | 1.0035 | 1 ± 0.01 |
 | Plate with a hole | peak stress | 1.0089 | 1 ± 0.03 |
 
-[docs/benchmarks.md](https://github.com/DragonHacker123/partcheck/blob/main/docs/benchmarks.md) has the full table and says why each tolerance is
+[docs/benchmarks.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/benchmarks.md) has the full table and says why each tolerance is
 what it is. These are simple shapes. They show that the numbers are right for the problem
 posed, not that the problem posed is your real one.
 
@@ -286,12 +286,12 @@ posed, not that the problem posed is your real one.
 - **Fixed faces are perfectly rigid.** Stress near them is an estimate.
 - **It believes the check file.** A wrong load, face or material gives a confident wrong answer.
 
-[docs/method.md](https://github.com/DragonHacker123/partcheck/blob/main/docs/method.md) explains how it works and where it can mislead you.
+[docs/method.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/method.md) explains how it works and where it can mislead you.
 
 ## Contributing
 
 New materials and benchmarks are welcome as small pull requests:
-[CONTRIBUTING.md](https://github.com/DragonHacker123/partcheck/blob/main/CONTRIBUTING.md) says what each needs. To set up:
+[CONTRIBUTING.md](https://github.com/opensourcedragon/partcheck/blob/main/CONTRIBUTING.md) says what each needs. To set up:
 
 ```bash
 pip install -e ".[mcp]" --group dev
@@ -303,4 +303,4 @@ pytest
 
 Tests that need Gmsh and CalculiX are skipped if either is missing. Set
 `PARTCHECK_REQUIRE_SOLVERS=1`, as CI does, to make that an error.
-[CHANGELOG.md](https://github.com/DragonHacker123/partcheck/blob/main/CHANGELOG.md) lists what has changed.
+[CHANGELOG.md](https://github.com/opensourcedragon/partcheck/blob/main/CHANGELOG.md) lists what has changed.

@@ -4,7 +4,7 @@ labels: [bug, wrong-answer]
 body:
   - type: markdown
     attributes:
-      value: Please read [where it can mislead you](https://github.com/DragonHacker123/partcheck/blob/main/docs/method.md#where-it-can-mislead-you) first.
+      value: Please read [where it can mislead you](https://github.com/opensourcedragon/partcheck/blob/main/docs/method.md#where-it-can-mislead-you) first.
   - type: textarea
     id: input
     attributes:
