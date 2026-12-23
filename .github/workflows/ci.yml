@@ -37,6 +37,7 @@ jobs:
           - { name: Linux, os: ubuntu-latest, python: "3.12", gmsh: pip }
           - { name: "Linux, Gmsh from apt", os: ubuntu-24.04, python: "3.13", gmsh: apt }
           - { name: macOS, os: macos-latest, python: "3.12", gmsh: pip }
+          - { name: "macOS, Intel", os: macos-15-intel, python: "3.12", gmsh: pip }
           - { name: Windows, os: windows-latest, python: "3.12", gmsh: pip }
     env:
       # Without this, a failed solver install would skip the benchmarks quietly.
