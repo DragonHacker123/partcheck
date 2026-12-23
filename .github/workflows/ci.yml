@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e . --group dev
+      - run: ruff format --check .
+      - run: ruff check .
+      - run: mypy
+
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, python: "3.12", gmsh: pip }
+          - { name: "Linux, Gmsh from apt", os: ubuntu-24.04, python: "3.13", gmsh: apt }
+          - { name: macOS, os: macos-latest, python: "3.12", gmsh: pip }
+          - { name: Windows, os: windows-latest, python: "3.12", gmsh: pip }
+    env:
+      # Without this, a failed solver install would skip the benchmarks quietly.
+      PARTCHECK_REQUIRE_SOLVERS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install CalculiX (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y calculix-ccx libglu1-mesa
+
+      - name: Install CalculiX (macOS, Windows)
+        if: runner.os != 'Linux'
+        id: conda
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-name: calculix
+          create-args: --channel conda-forge calculix
+          init-shell: none
+      - name: Point partcheck at CalculiX (macOS)
+        if: runner.os == 'macOS'
+        run: echo "PARTCHECK_CCX=${{ steps.conda.outputs.environment-path }}/bin/ccx" >> "$GITHUB_ENV"
+      - name: Point partcheck at CalculiX (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'PARTCHECK_CCX=${{ steps.conda.outputs.environment-path }}\Library\bin\ccx.exe' >> "$GITHUB_ENV"
+
+      - name: Install Gmsh (pip)
+        if: matrix.gmsh == 'pip'
+        run: python -m pip install gmsh
+      - name: Install Gmsh (apt)
+        if: matrix.gmsh == 'apt'
+        run: sudo apt-get install -y gmsh
+
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install . --group dev
+      - name: Show the tools that will be tested
+        run: >-
+          python -c "from partcheck.tools import find_ccx, find_gmsh;
+          [print(t.command, t.version()) for t in (find_ccx(), find_gmsh())]"
+      - run: python -m pytest -v --durations=10

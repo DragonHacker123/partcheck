@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "partcheck"
+version = "0.1.0"
+description = "Strength-test CAD parts: a STEP file and a spec in, a pass, fail or inconclusive verdict out."
+readme = "README.md"
+requires-python = ">=3.12"
+# Gmsh and CalculiX are external programs under copyleft licences. They are not
+# dependencies here on purpose: see "Installing Gmsh and CalculiX" in the README.
+dependencies = ["build123d>=0.15,<0.16", "numpy>=2"]
+
+[dependency-groups]
+dev = ["mypy>=1.15", "pytest>=8", "ruff>=0.9"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/partcheck"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "README.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = ["solver: needs Gmsh and CalculiX to be installed"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["build123d.*"]
+ignore_missing_imports = true
