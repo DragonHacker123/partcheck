@@ -28,6 +28,10 @@ class InconclusiveWarning(UserWarning):
     """A check was inconclusive, and the options say not to fail for that."""
 
 
+class PassedWithWarning(UserWarning):
+    """The part passed, but the report has a warning about the result."""
+
+
 class CheckFailed(AssertionError):
     """The part did not pass. The message is the whole report."""
 
@@ -121,3 +125,6 @@ def _judge(report: Report, name: str, config: pytest.Config) -> None:
         warnings.warn(InconclusiveWarning(text), stacklevel=3)
     elif report.verdict is not Verdict.PASS:
         raise CheckFailed(text)
+    else:
+        for warning in report.warnings:
+            warnings.warn(PassedWithWarning(f"{name}: {warning}"), stacklevel=3)

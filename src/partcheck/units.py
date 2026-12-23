@@ -48,7 +48,10 @@ PLAIN = Dimension("plain number", "", {})
 
 DIMENSIONS = (LENGTH, FORCE, PRESSURE, FREQUENCY, DENSITY, TIME, PLAIN)
 
-_QUANTITY = re.compile(r"\s*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*(.*?)\s*")
+# Matched against stripped text. The length limit bounds the time that a
+# hostile value can take: patterns like this slow down on long near-matches.
+_QUANTITY = re.compile(r"([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*(.*)")
+_MAX_LENGTH = 100
 
 
 def quantity(value: Any, dimension: Dimension, where: str) -> float:
@@ -57,7 +60,9 @@ def quantity(value: Any, dimension: Dimension, where: str) -> float:
         raise SpecError(f"{where}: expected {_expected(dimension)}, got {value!r}")
     unit = ""
     if isinstance(value, str):
-        match = _QUANTITY.fullmatch(value)
+        if len(value) > _MAX_LENGTH:
+            raise SpecError(f"{where}: expected {_expected(dimension)}, got {len(value)} characters of text")
+        match = _QUANTITY.fullmatch(value.strip())
         if match is None:
             raise SpecError(f"{where}: expected {_expected(dimension)}, got {value!r}")
         number, unit = float(match[1]), match[2]

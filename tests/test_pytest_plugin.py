@@ -75,6 +75,18 @@ def test_inconclusive_fails_unless_told_otherwise(pytester):
     pytester.runpytest("--partcheck-inconclusive=fail").assert_outcomes(failed=1)
 
 
+@pytest.mark.solver
+def test_warnings_about_a_part_that_passes_are_shown(pytester):
+    save(box(100, 10, 1), pytester.path)
+    text = BAR.replace("LIMIT", "40").replace("-20", "-12") + "settings: {max_nodes: 30000}\n"
+    write(pytester, "yields.partcheck.yaml", text)
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=1, warnings=2)
+    result.stdout.fnmatch_lines(
+        ["*PassedWithWarning: yields.partcheck.yaml: the peak stress of * above yield*"]
+    )
+
+
 def test_a_wrong_option_is_refused(pytester):
     pytester.makeini("[pytest]\npartcheck_inconclusive = ignore")
     result = pytester.runpytest()

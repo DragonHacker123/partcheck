@@ -3,9 +3,12 @@
 import dataclasses
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .materials import Material
+
+if TYPE_CHECKING:
+    from .geometry import FaceInfo  # loads the CAD kernel
 
 
 class Verdict(Enum):
@@ -46,11 +49,39 @@ class MeshLevel:
 
 
 @dataclass(frozen=True)
+class FacesUsed:
+    """The faces that one fixture or load was applied to, and what it does there."""
+
+    action: str
+    faces: "tuple[FaceInfo, ...]"
+
+    def __str__(self) -> str:
+        shown = [
+            "{} at ({:.5g}, {:.5g}, {:.5g})".format(face.kind, *(round(c, 6) + 0.0 for c in face.centre_mm))
+            for face in self.faces[:_MOST_FACES_SHOWN]
+        ]
+        if len(self.faces) > len(shown):
+            shown.append(f"{len(self.faces) - len(shown)} more")
+        return f"{self.action}: {', '.join(shown)}"
+
+
+_MOST_FACES_SHOWN = 6
+
+
+@dataclass(frozen=True)
 class Report:
+    """The verdict and what led to it.
+
+    ``fixtures`` and ``loads`` are in the order of the spec. ``safety_factor``
+    is None if no stress was calculated, or if the peak stress did not settle.
+    """
+
     verdict: Verdict
     checks: tuple[CheckResult, ...]
     levels: tuple[MeshLevel, ...]
     material: Material
+    fixtures: tuple[FacesUsed, ...]
+    loads: tuple[FacesUsed, ...]
     safety_factor: float | None
     applied_force_n: tuple[float, float, float] | None
     reaction_force_n: tuple[float, float, float] | None
@@ -71,6 +102,9 @@ class Report:
             )
         if self.safety_factor is not None:
             lines.append(f"  safety factor: {self.safety_factor:.3g}")
+        elif self.levels[-1].peak_von_mises_mpa is not None:
+            lines.append("  safety factor: unknown, because the peak stress did not settle")
+        lines += [f"  {used}" for used in (*self.fixtures, *self.loads)]
         lines.append(f"  meshes: {len(self.levels)}, stopped because {self.stopped_because}")
         for level in self.levels:
             text = f"    {level.size_mm:.3g} mm, {level.nodes} nodes:"

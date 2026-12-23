@@ -106,6 +106,9 @@ Otherwise, describe the faces. A face must meet every criterion given.
 | `nearest` | of the faces left, the one closest to this point |
 | `count` | the number of faces you expect; any other number is an error |
 
+The report lists the faces that each fixture and load was applied to. It also warns you if a
+`nearest` point is not on the face that it chose, which can mean a mistyped point or unit.
+
 `partcheck inspect part.step` prints a selector for each face. Faces cannot be chosen by index,
 because the numbers change when the part does. If nothing matches, the error lists every face.
 

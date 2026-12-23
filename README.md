@@ -55,6 +55,9 @@ explains how it works and where it can mislead you.
      maximum displacement: pass: 0.2968 mm (+/- 0.0011), limit 0.5 mm. Settled to within 0.4%.
      first natural frequency: pass: 781 Hz (+/- 2.1), limit 200 Hz. Settled to within 0.3%.
      safety factor: 8.41
+     held along x, y, z: plane at (3, 10, 50)
+     force of (0, 0, -100) N: plane at (29.983, 10, 6)
+     pressure of 0.5 MPa: cylinder at (38, 10, 3)
      ...
    ```
 
@@ -141,7 +144,8 @@ It also takes a STEP file with a `Spec`: `partcheck_run("bracket.step", spec)`.
 
 An **inconclusive** result fails the test. To get a warning instead, run pytest with
 `--partcheck-inconclusive=warn`, or set `partcheck_inconclusive = "warn"` in your pytest
-configuration. If Gmsh or CalculiX is missing, every check is an error, never a skip.
+configuration. If a part passes but its report has warnings, pytest shows them in its
+warnings summary. If Gmsh or CalculiX is missing, every check is an error, never a skip.
 
 ## From Python
 

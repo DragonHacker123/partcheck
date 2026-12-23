@@ -13,7 +13,7 @@ from helpers import box, bracket, save
 
 from partcheck import BUILTIN_MATERIALS, cli, tools
 from partcheck.checkfile import CheckFile
-from partcheck.geometry import load_step, select_faces, suggest_selectors
+from partcheck.geometry import distance_off, load_step, select_faces, suggest_selectors
 
 EXAMPLE = Path(__file__).parent.parent / "examples" / "bracket.partcheck.yaml"
 SPEC = """\
@@ -65,6 +65,18 @@ def test_run_json_goes_on_after_an_error(specs, capsys):
     assert "a.partcheck.yaml: fix[0]: no face matches radius_mm=3" in error["error"]["message"]
     assert passed["error"] is None and passed["report"]["checks"][0]["verdict"] == "pass"
     assert Path(passed["part"]).name == "part-under-test.step"
+
+
+def test_json_stays_json_when_the_cad_kernel_complains(tmp_path):
+    """It writes to standard output itself. A process of its own shows all that it writes."""
+    (tmp_path / "part-under-test.step").write_text("garbage")
+    spec = tmp_path / "a.yaml"
+    spec.write_text(SPEC.format(fix="left", force=-20, require='safety_factor: ">= 2"'))
+    command = [sys.executable, "-c", "import sys; from partcheck.cli import main; sys.exit(main())"]
+    done = subprocess.run([*command, "run", "--json", str(spec)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 3
+    assert json.loads(done.stdout)["results"][0]["error"]["type"] == "GeometryError"
+    assert "StepFile" in done.stderr
 
 
 @pytest.mark.parametrize(
@@ -178,3 +190,6 @@ def test_suggested_selectors_pick_exactly_their_own_face(tmp_path):
     suggestions = suggest_selectors(part)
     assert len(suggestions) >= 9 and None not in suggestions
     assert [select_faces(part, selector) for selector in suggestions] == [[i] for i in range(len(part.faces))]
+    # A run must not doubt the points that inspect prints.
+    points = [(i, s.nearest_mm) for i, s in enumerate(suggestions) if s.nearest_mm is not None]
+    assert points and all(distance_off(part, i, point) == 0 for i, point in points)
