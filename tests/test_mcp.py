@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import anyio
@@ -526,8 +526,10 @@ def test_nothing_is_left_when_the_server_goes(parts, temp, ending):
         if ending == "kill":
             # The command may be a launcher with the real server below it, as on Windows.
             for process in [*psutil.Process(server.pid).children(), psutil.Process(server.pid)]:
-                if process not in solvers(temp):
-                    process.kill()
+                # The launcher ends by itself once the server has.
+                with suppress(psutil.NoSuchProcess):
+                    if process not in solvers(temp):
+                        process.kill()
         else:
             server.stdin.close()
         server.wait(timeout=30)
