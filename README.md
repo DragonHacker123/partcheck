@@ -63,6 +63,9 @@ partcheck looks for each program in this order:
 2. `PATH`.
 3. For Gmsh only, the Python environment that partcheck is running in.
 
+If CalculiX is in a conda environment of its own, set `PARTCHECK_CCX` to `bin/ccx` in
+that environment, or `Library\bin\ccx.exe` on Windows. You do not need to activate it.
+
 CalculiX uses one processor core unless you set `OMP_NUM_THREADS`.
 
 **Licences.** CalculiX is GPL-2.0. For Gmsh, the licence file says GPL-2.0 or

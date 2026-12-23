@@ -18,6 +18,7 @@ from .errors import PartcheckError, ToolNotFoundError
 
 CCX_ENV_VAR = "PARTCHECK_CCX"
 GMSH_ENV_VAR = "PARTCHECK_GMSH"
+_DLL_NOT_FOUND = 0xC0000135  # Windows' exit code when a program cannot load
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,12 @@ class Tool:
         flag = "-v" if self.name == "ccx" else "--version"
         try:
             done = subprocess.run(
-                [*self.command, flag], capture_output=True, text=True, errors="replace", timeout=60
+                [*self.command, flag],
+                env=_environment(Path(self.command[0])),
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=60,
             )
         except (OSError, subprocess.TimeoutExpired):
             return "unknown"
@@ -90,6 +96,7 @@ def run(
         done = subprocess.run(
             [*tool.command, *args],
             cwd=cwd,
+            env=_environment(Path(tool.command[0])),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -102,12 +109,28 @@ def run(
     except OSError as failure:
         raise error(f"cannot start {tool.command[0]}: {failure}") from failure
     log.write_text(done.stdout, encoding="utf-8")
+    if done.returncode == _DLL_NOT_FOUND:
+        raise error(f"{tool.command[0]} cannot start: Windows could not find a DLL that it needs")
     if done.returncode != 0:
         raise error(f"{tool.name} exited with code {done.returncode}:\n{tail(done.stdout)}")
     for name in writes:
         if not (cwd / name).is_file():
             raise error(f"{tool.name} did not write {name}:\n{tail(done.stdout)}")
     return done.stdout
+
+
+def _environment(program: Path) -> dict[str, str]:
+    """This process's environment, plus where conda keeps DLLs on Windows.
+
+    conda puts ccx.exe in Library/bin but one of its DLLs in
+    Library/mingw-w64/bin. Windows only looks there if the conda environment is
+    activated, which it need not be when PARTCHECK_CCX gives the path.
+    """
+    env = dict(os.environ)
+    dlls = program.parent.parent / "mingw-w64" / "bin"
+    if dlls.is_dir():
+        env["PATH"] = os.pathsep.join([str(dlls), env.get("PATH", "")])
+    return env
 
 
 def tail(output: str, lines: int = 25) -> str:

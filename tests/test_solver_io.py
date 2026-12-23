@@ -9,7 +9,7 @@ import pytest
 from partcheck import SolverError, ToolNotFoundError
 from partcheck import tools as tools_module
 from partcheck.ccx import _run_ccx, read_frd_block, read_frequencies, read_total_force, von_mises
-from partcheck.tools import Tool, find_ccx, find_gmsh
+from partcheck.tools import Tool, _environment, find_ccx, find_gmsh
 
 # Copied from CalculiX 2.21 output. Values are not always separated by spaces.
 FRD = """\
@@ -91,7 +91,7 @@ def program(tmp_path):
 
     def make(folder: str, name: str):
         path = tmp_path / folder / (name + (".exe" if os.name == "nt" else ""))
-        path.parent.mkdir(exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
         path.chmod(0o755)
         return path
@@ -129,6 +129,14 @@ def test_gmsh_from_pip_is_found_in_an_environment_that_is_not_activated(tmp_path
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     monkeypatch.delenv("PARTCHECK_GMSH", raising=False)
     assert find_gmsh().command == (sys.executable, str(tmp_path / "gmsh"))
+
+
+def test_conda_dlls_are_found_without_activating_the_environment(program, tmp_path):
+    ccx = program("Library/bin", "ccx")
+    assert _environment(ccx) == dict(os.environ)
+    dlls = tmp_path / "Library" / "mingw-w64" / "bin"
+    dlls.mkdir(parents=True)
+    assert _environment(ccx)["PATH"].split(os.pathsep)[0] == str(dlls)
 
 
 WRITE = "open('job.frd', 'w').close()"
