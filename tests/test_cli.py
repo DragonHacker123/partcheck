@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -73,7 +74,11 @@ def test_json_stays_json_when_the_cad_kernel_complains(tmp_path):
     spec = tmp_path / "a.yaml"
     spec.write_text(SPEC.format(fix="left", force=-20, require='safety_factor: ">= 2"'))
     command = [sys.executable, "-c", "import sys; from partcheck.cli import main; sys.exit(main())"]
-    done = subprocess.run([*command, "run", "--json", str(spec)], capture_output=True, text=True, timeout=120)
+    # This variable also turns off C's buffering, and so would hide text that is written late.
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONUNBUFFERED"}
+    done = subprocess.run(
+        [*command, "run", "--json", str(spec)], env=env, capture_output=True, text=True, timeout=120
+    )
     assert done.returncode == 3
     assert json.loads(done.stdout)["results"][0]["error"]["type"] == "GeometryError"
     assert "StepFile" in done.stderr

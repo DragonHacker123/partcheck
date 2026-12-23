@@ -4,6 +4,7 @@ Exit codes are part of the interface: see ``EXIT_CODES`` and the README.
 """
 
 import argparse
+import ctypes
 import json
 import os
 import sys
@@ -130,7 +131,8 @@ def _kernel_messages_on_stderr() -> Iterator[None]:
     """Keep the CAD kernel's messages out of the results.
 
     It is C++ and writes to file descriptor 1 itself, so replacing sys.stdout
-    would not stop it.
+    would not stop it. C also buffers what it writes, so that has to be flushed
+    while the descriptor still points to standard error.
     """
     sys.stdout.flush()
     saved = os.dup(1)
@@ -138,6 +140,7 @@ def _kernel_messages_on_stderr() -> Iterator[None]:
     try:
         yield
     finally:
+        ctypes.CDLL("ucrtbase" if os.name == "nt" else None).fflush(None)
         os.dup2(saved, 1)
         os.close(saved)
 
