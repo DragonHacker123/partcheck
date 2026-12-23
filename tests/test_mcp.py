@@ -265,7 +265,11 @@ def test_run_check_and_get_report(parts, temp):
 
     assert next(iter(summary)) == "verdict" and summary["verdict"] == "pass"
     assert summary["meaning"].startswith("PASS")
-    assert summary["safety_factor"] == pytest.approx(8.4, abs=0.2)
+    stress = summary["checks"][0]
+    assert summary["safety_factor"] == pytest.approx(240 / stress["value"], rel=1e-4)
+    # Another version of Gmsh makes another mesh. The README's run gave 28.53 +/- 1.1 MPa,
+    # and two runs should agree to within what both say about their uncertainty.
+    assert abs(stress["value"] - 28.53) <= stress["uncertainty"] + 1.1
     assert [(c["unit"], c["verdict"]) for c in summary["checks"]] == [
         ("MPa", "pass"),
         ("mm", "pass"),
