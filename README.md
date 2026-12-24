@@ -300,13 +300,13 @@ result over the reference.
 
 | Problem | Compared | Ratio | Allowed |
 |---|---|---|---|
-| Bar in tension | stress | 1.0000 | 0.99995 to 1.0001 |
+| Bar in tension | stress | 1.0000 | 0.99995 to 1.00005 |
 | Cantilever deflection, ν = 0.0 | tip deflection | 1.0000 | 0.999 to 1.001 |
 | Cantilever deflection, ν = 0.3 | tip deflection | 0.9919 | 0.9746 to 1.001 |
 | Simply supported beam | peak stress | 1.0003 | 0.99 to 1.01 |
 | Plate with a hole | peak stress | 1.0089 | 0.97 to 1.03 |
 | Thick cylinder under pressure | peak von Mises stress | 1.0035 | 0.99 to 1.01 |
-| Thick sphere under pressure | peak von Mises stress | 1.0009 | 0.99 to 1.01 |
+| Thick sphere under pressure | peak von Mises stress | 1.0008 | 0.99 to 1.01 |
 | Cantilever frequency, ν = 0.0 | first frequency | 0.9996 | 0.998 to 1.001 |
 | Cantilever frequency, ν = 0.3 | first frequency | 1.0022 | 0.998 to 1.0074 |
 | NAFEMS LE1, elliptic membrane | stress along the edge at D | 0.9971 | 0.97 to 1.03 |

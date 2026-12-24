@@ -10,8 +10,8 @@ Whole checks, from STEP file to report. "Ratio" is partcheck's result over the r
 
 | Benchmark | Case | Compared | Ratio | Allowed |
 |---|---|---|---|---|
-| [Bar in tension](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/bar-in-tension) |  | displacement | 1.00000 | 0.99995 to 1.0001 |
-| [Bar in tension](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/bar-in-tension) |  | stress | 0.99999 | 0.99995 to 1.0001 |
+| [Bar in tension](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/bar-in-tension) |  | displacement | 1.00000 | 0.99995 to 1.00005 |
+| [Bar in tension](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/bar-in-tension) |  | stress | 0.99999 | 0.99995 to 1.00005 |
 | [Cantilever deflection](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-deflection) | ν = 0.0 | tip deflection | 0.99995 | 0.999 to 1.001 |
 | [Cantilever deflection](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-deflection) | ν = 0.3 | tip deflection | 0.99186 | 0.97461 to 1.001 |
 | [Simply supported beam](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/simply-supported-beam) |  | deflection in the middle | 1.00019 | 0.9978 to 1.0013 |
@@ -23,12 +23,12 @@ Whole checks, from STEP file to report. "Ratio" is partcheck's result over the r
 | [Thick cylinder under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-cylinder) |  | displacement | 1.00021 | 0.998 to 1.002 |
 | [Thick cylinder under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-cylinder) |  | peak von Mises stress | 1.00351 | 0.99 to 1.01 |
 | [Thick cylinder under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-cylinder) |  | peak's distance from the axis | 1.00000 | 0.999 to 1.001 |
-| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | displacement | 1.00070 | 0.998 to 1.002 |
-| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | peak von Mises stress | 1.00090 | 0.99 to 1.01 |
+| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | displacement | 1.00029 | 0.998 to 1.002 |
+| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | peak von Mises stress | 1.00078 | 0.99 to 1.01 |
 | [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | peak's distance from the centre | 1.00000 | 0.999 to 1.001 |
 | [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.0 | first frequency | 0.99960 | 0.998 to 1.001 |
 | [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.0 | second frequency over first | 0.99876 | 0.99 to 1.01 |
-| [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.3 | first frequency | 1.00224 | 0.998 to 1.0074 |
+| [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.3 | first frequency | 1.00224 | 0.998 to 1.00742 |
 | [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.3 | second frequency over first | 0.99762 | 0.99 to 1.01 |
 | [NAFEMS LE1, elliptic membrane](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/nafems-le1-elliptic-membrane) |  | stress along the edge at D | 0.99713 | 0.97 to 1.03 |
 | [NAFEMS LE1, elliptic membrane](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/nafems-le1-elliptic-membrane) |  | the same, middle over surface | 1.01517 | 0.97 to 1.03 |
