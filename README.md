@@ -94,7 +94,7 @@ them or install them for you. It runs them as separate programs.
 
 | | Gmsh | CalculiX |
 |---|---|---|
-| Ubuntu 24.04 or newer | `pip install gmsh` and `sudo apt install libgl1 libglu1-mesa libxcursor1 libxft2 libxinerama1`, or `sudo apt install gmsh` | `sudo apt install calculix-ccx` |
+| Ubuntu 24.04 or newer | `pip install gmsh` and `sudo apt install libgl1 libglu1-mesa libgomp1 libxcursor1 libxft2 libxinerama1`, or `sudo apt install gmsh` | `sudo apt install calculix-ccx` |
 | Other Linux | `pip install gmsh`; it needs the same libraries | your distribution's package, or `conda install -c conda-forge calculix` |
 | macOS | `pip install gmsh` | `conda install -c conda-forge calculix` |
 | Windows | `pip install gmsh` | `conda install -c conda-forge calculix` |
