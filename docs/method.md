@@ -13,6 +13,9 @@
 6. **Refine** by 1.5 and repeat until the results settle, or a limit is reached.
 7. **Judge** each requirement.
 
+A coarse mesh that cannot follow a curved surface is left out, and a finer one tried. After three in a
+row, the check is an error.
+
 ## When a result counts as settled
 
 The last three meshes must agree within 5% for peak stress, 2% for displacement and

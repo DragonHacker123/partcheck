@@ -84,7 +84,7 @@ Other faults: a missing line in a STEP file could crash the whole program, and a
 
 - **The input.** partcheck cannot know that a load, a face or a material is not the real one, or that a STEP file has the wrong unit. The report shows the part's size and the faces used, so that you can.
 - **Stress at the edge of a clamp**, which in theory has no limit. The report warns you, but the check can still pass.
-- **Wide, thin, curved parts** can keep Gmsh busy until the time limit, if the first elements are larger than the part is thick. That is an error, not a wrong answer. A lower `timeout` shows it sooner.
+- **Wide, thin, curved parts** can keep Gmsh busy until the time limit, if the first elements are larger than the part is thick, or need more than the node limit. That gives an error or inconclusive, not a wrong answer. A lower `timeout` shows it sooner.
 - **Settling is evidence, not proof.** See [method.md](method.md).
 - **Shapes from other CAD programs.** Every part tested was made with build123d or CadQuery, which share a CAD kernel with partcheck.
 - **Real parts under real loads.** Nothing here was compared with a measurement.

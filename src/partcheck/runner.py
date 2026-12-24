@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from . import ccx, loads
-from .errors import MeshError, PartcheckError, SelectionError, SolverError, SpecError
+from .errors import CoarseMeshError, MeshError, PartcheckError, SelectionError, SolverError, SpecError
 from .geometry import Part, distance_off, face_info, held_sideways, load_step, select_faces, singular_edges
 from .mesh import Floats, Ints, Mesh, mesh_part
 from .report import CheckResult, FacesUsed, MeshLevel, Report, Verdict
@@ -29,6 +29,8 @@ _MIN_GROWTH = 1.4
 # Second-order tetrahedra per 360 degrees of arc on the first mesh. Each spans
 # 30 degrees, and the count goes up with every refinement.
 _FIRST_PER_CIRCLE = 12
+# How many meshes in a row may turn out unusable before giving up.
+_MOST_UNUSABLE = 3
 
 
 @dataclass
@@ -139,10 +141,22 @@ class _Run:
         size = self.settings.first_size_mm or _first_size(self.part, self.settings)
         ratio = self.settings.refinement_ratio
         per_circle = float(_FIRST_PER_CIRCLE)
+        unusable = 0
         while True:
             level_folder = folder / f"mesh-{len(self.levels) + 1}"
             level_folder.mkdir(exist_ok=True)
-            mesh = self._mesh(size, round(per_circle), level_folder)
+            try:
+                mesh = self._mesh(size, round(per_circle), level_folder)
+            except CoarseMeshError:
+                # Common in thin curved parts. It is left out as if it had not
+                # been tried, so three good meshes must still agree.
+                unusable += 1
+                if unusable == _MOST_UNUSABLE:
+                    raise
+                size /= ratio
+                per_circle *= ratio
+                continue
+            unusable = 0
             if self._counts(mesh):
                 self._solve(mesh, size, level_folder)
                 if self._settled():

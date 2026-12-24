@@ -16,5 +16,8 @@ LE10, a thick plate, cannot be set up in partcheck: it is held along a line, and
 ## Tolerance
 
 The mesh is asked to settle to 2%. A further 1% is because the reference is for a membrane, and this is a solid with a thickness, so
-the stress differs a little between its middle and its surface. The average of the two is compared. The solid is 200 mm
-thick rather than NAFEMS's 100 mm. In plane stress that makes no difference, and at 100 mm Gmsh can stall on coarse meshes.
+the stress differs a little between its middle and its surface. The average of the two is compared.
+
+The solid is 200 mm thick rather than NAFEMS's 100 mm. In plane stress that makes no difference, and it needs fewer elements.
+The first elements are 95 mm. partcheck's own choice is twice that, which cannot follow the hole's curve, and after leaving
+those meshes out it reaches its node limit one mesh too soon.

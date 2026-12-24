@@ -27,7 +27,7 @@ from partcheck import (
     cli,
     runner,
 )
-from partcheck.errors import MeshError, PartcheckError, SolverError
+from partcheck.errors import CoarseMeshError, MeshError, PartcheckError, SolverError
 from partcheck.tools import Tool
 
 DOWN = (0, 0, -20)
@@ -277,3 +277,28 @@ def test_no_pass_close_to_the_limit_unless_the_part_is_strong_enough(tmp_path, s
     report = check(save(box(40, 20, 10), tmp_path), spec, FEW)
     assert report.verdict is (Verdict.PASS if safety > 1 else Verdict.FAIL)
     assert re.search(r"part: 40 x 20 x 10 mm", str(report))
+
+
+@pytest.mark.gmsh
+@pytest.mark.parametrize("bad", [1, 2, 3])
+def test_a_mesh_too_coarse_to_use_is_left_out(bar, fake, monkeypatch, bad):
+    """A finer one may be fine. An unusable mesh never counts as one of the three."""
+    fake()
+    sizes = []
+    real = runner.mesh_part
+
+    def mesh_part(part, faces, edges, size, *rest):
+        sizes.append(size)
+        if len(sizes) <= bad:
+            raise CoarseMeshError("the mesh contains inverted elements")
+        return real(part, faces, edges, size, *rest)
+
+    monkeypatch.setattr(runner, "mesh_part", mesh_part)
+    if bad == 3:
+        with pytest.raises(MeshError, match="inverted"):
+            check(bar, STRONG, FEW)
+        assert len(sizes) == 3
+    else:
+        report = check(bar, STRONG)
+        assert report.verdict is Verdict.PASS and len(report.levels) == 3
+        assert [level.size_mm for level in report.levels] == sizes[bad:]

@@ -33,5 +33,9 @@ class MeshError(PartcheckError):
     """Gmsh failed, or produced a mesh that does not match the part."""
 
 
+class CoarseMeshError(MeshError):
+    """The elements are too large to follow a curved surface. Smaller ones may do."""
+
+
 class SolverError(PartcheckError):
     """CalculiX failed, or produced output that cannot be trusted."""

@@ -34,7 +34,9 @@ def test_benchmark(name, case, tmp_path):
     report = check(save(case.part, tmp_path), case.spec, case.settings, work_dir=tmp_path / "work")
     compared = case.compare(Result(report, tmp_path / "work"))
     assert compared
-    lines = [f"| {name} | {case.name} | {c.what} | {c.ratio:.5f} | {c.low} to {c.high} |" for c in compared]
+    lines = [
+        f"| {name} | {case.name} | {c.what} | {c.ratio:.5f} | {c.low:.5g} to {c.high:.5g} |" for c in compared
+    ]
     print(*lines, sep="\n")
     if table := os.environ.get("PARTCHECK_BENCHMARK_TABLE"):
         with open(table, "a", encoding="utf-8") as file:

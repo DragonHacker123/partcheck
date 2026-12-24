@@ -32,4 +32,4 @@ def cases() -> list[Case]:
         loads=(PressureLoad(faces=outside, pressure_mpa=-10),),
         requirements=Requirements(min_safety_factor=1),
     )
-    return [Case("membrane", quarter, spec, compare, Settings(stress_tolerance=0.02))]
+    return [Case("membrane", quarter, spec, compare, Settings(stress_tolerance=0.02, first_size_mm=95))]

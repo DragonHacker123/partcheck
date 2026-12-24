@@ -16,6 +16,10 @@ What will be 0.1.0, the first release.
 - Check files in YAML with units, and a JSON Schema for editors.
 - The commands `run`, `inspect`, `materials` and `doctor`.
 - A pytest plugin that collects `*.partcheck.yaml`, and the `partcheck_run` fixture.
+- A GitHub Action, `opensourcedragon/partcheck`, that runs check files and writes a job summary.
+- Steel S275 as a built-in material.
+- Three more example parts, made with build123d and CadQuery.
+- Benchmarks: a simply supported beam, NAFEMS LE1 and a thick sphere under pressure.
 - `partcheck mcp`, an MCP server for AI agents, with the `mcp` extra.
 - `check` and `CheckFile.run` take `on_progress`, which is called before each slow step.
 
@@ -37,4 +41,6 @@ Compared with earlier versions of the code. Each of these could have let a weak 
 ### Changed
 
 - The report shows the size of the part, so that a STEP file in the wrong unit is noticed.
+- If a coarse mesh of a thin curved part cannot be used, partcheck leaves it out and tries a finer one. It used to stop with
+  an error. Three good meshes must still agree.
 - Each built-in material has a file of its own, with a source for every value.
