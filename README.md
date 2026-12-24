@@ -189,8 +189,8 @@ is a release, put the full commit ID in place of `main`, so that the version can
 | `specs` | `**/*.partcheck.yaml` | paths or patterns, one on each line; one that matches nothing is an error |
 | `inconclusive` | `fail` | `warn` lets the job go on, with a warning |
 
-The outputs are `verdict`, and `json` with the path of the full results. It also runs on Windows and
-macOS, but Linux is the quickest.
+The outputs are `verdict`, and `json` with the path of the full results. It also runs on Windows,
+but Linux is the quickest. On macOS it is not confirmed to work yet.
 
 ## AI agents (MCP)
 
