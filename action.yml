@@ -34,7 +34,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y -qq calculix-ccx libglu1-mesa
+        sudo apt-get install -y -qq calculix-ccx libgl1 libglu1-mesa libxcursor1 libxft2 libxinerama1
 
     - name: Install CalculiX (macOS, Windows)
       if: runner.os != 'Linux'

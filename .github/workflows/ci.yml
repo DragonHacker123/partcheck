@@ -56,7 +56,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y calculix-ccx libglu1-mesa
+          sudo apt-get install -y calculix-ccx libgl1 libglu1-mesa libxcursor1 libxft2 libxinerama1
 
       - name: Install CalculiX (macOS, Windows)
         if: runner.os != 'Linux'
@@ -145,12 +145,12 @@ jobs:
   quickstart:
     name: README from scratch
     runs-on: ubuntu-latest
-    container: debian:trixie # has none of the libraries that GitHub's own images come with
+    container: ubuntu:24.04 # has none of the libraries that GitHub's own images come with
     steps:
-      # Only what the README says for Debian, after Python and git. There is no sudo here.
+      # Only what the README says for Ubuntu, after Python and git. There is no sudo here.
       - run: apt-get update && apt-get install -y python3-venv git
       - uses: actions/checkout@v7
-      - run: apt-get install -y libglu1-mesa calculix-ccx
+      - run: apt-get install -y libgl1 libglu1-mesa libxcursor1 libxft2 libxinerama1 calculix-ccx
       - run: python3 -m venv /tmp/new && /tmp/new/bin/pip install . && /tmp/new/bin/pip install gmsh
       - run: /tmp/new/bin/partcheck doctor
       - run: /tmp/new/bin/partcheck inspect examples/bracket.step

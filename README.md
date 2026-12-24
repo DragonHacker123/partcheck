@@ -94,11 +94,12 @@ them or install them for you. It runs them as separate programs.
 
 | | Gmsh | CalculiX |
 |---|---|---|
-| Debian, Ubuntu | `pip install gmsh` and `sudo apt install libglu1-mesa`, or `sudo apt install gmsh` | `sudo apt install calculix-ccx` |
+| Ubuntu 24.04 or newer | `pip install gmsh` and `sudo apt install libgl1 libglu1-mesa libxcursor1 libxft2 libxinerama1`, or `sudo apt install gmsh` | `sudo apt install calculix-ccx` |
+| Other Linux | `pip install gmsh`; it needs the same libraries | your distribution's package, or `conda install -c conda-forge calculix` |
 | macOS | `pip install gmsh` | `conda install -c conda-forge calculix` |
 | Windows | `pip install gmsh` | `conda install -c conda-forge calculix` |
 
-partcheck looks for each program in this order:
+Debian 13 has no CalculiX package, so use conda there. partcheck looks for each program in this order:
 
 1. The environment variable `PARTCHECK_CCX` or `PARTCHECK_GMSH`, if it is set. A
    value that does not point to a program is an error; nothing else is tried.
