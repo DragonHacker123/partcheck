@@ -206,6 +206,8 @@ def test_units(value, dimension, expected):
         ({"fix": {"nearest": [0, 0]}}, "fix.nearest: expected three numbers", True),
         ({"fix": {"nearest": [0, 0, True]}}, "fix.nearest[2]: expected a length", True),
         ({"fix": {"radius": 0}}, "fix.radius: must be greater than zero", True),
+        # Took minutes to refuse when the pattern could backtrack.
+        ({"fix": {"radius": "1" + " " * 2000 + "\n\nx\ny"}}, "got 2006 characters of text", True),
         ({"fix": {"radius": 2, "count": 0}}, "fix.count: expected a whole number", True),
         ({"load": "top"}, "load: expected faces and a force or pressure", True),
         ({"load": {"faces": "top"}}, "load: has no force or pressure", True),

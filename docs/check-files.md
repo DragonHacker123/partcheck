@@ -37,7 +37,7 @@ editors that use the YAML language server, such as VS Code with the YAML extensi
 on the first line:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/DragonHacker123/partcheck/main/src/partcheck/partcheck-v1.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/opensourcedragon/partcheck/main/src/partcheck/partcheck-v1.schema.json
 ```
 
 partcheck checks a little more than the schema can, such as whether the part exists.
@@ -105,6 +105,9 @@ Otherwise, describe the faces. A face must meet every criterion given.
 | `radius` | cylinder or sphere of this radius |
 | `nearest` | of the faces left, the one closest to this point |
 | `count` | the number of faces you expect; any other number is an error |
+
+The report lists the faces that each fixture and load was applied to. It also warns you if a
+`nearest` point is not on the face that it chose, which can mean a mistyped point or unit.
 
 `partcheck inspect part.step` prints a selector for each face. Faces cannot be chosen by index,
 because the numbers change when the part does. If nothing matches, the error lists every face.

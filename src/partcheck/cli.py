@@ -4,11 +4,14 @@ Exit codes are part of the interface: see ``EXIT_CODES`` and the README.
 """
 
 import argparse
+import ctypes
 import json
+import os
 import sys
 import traceback
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from importlib.metadata import version
 from typing import Any, NoReturn
 
@@ -105,9 +108,10 @@ def _run_one(spec: str) -> tuple[dict[str, Any], str]:
     """Run one spec. An error is a result too, so that the other specs still run."""
     result: dict[str, Any] = {"spec": spec, "part": None, "verdict": "error", "error": None, "report": None}
     try:
-        file = CheckFile.load(spec)
-        result["part"] = str(file.part)
-        report: Report = file.run()
+        with _kernel_messages_on_stderr():
+            file = CheckFile.load(spec)
+            result["part"] = str(file.part)
+            report: Report = file.run()
     except PartcheckError as error:
         result["error"] = {"type": type(error).__name__, "message": str(error)}
     except Exception as error:
@@ -120,6 +124,25 @@ def _run_one(spec: str) -> tuple[dict[str, Any], str]:
         result.update(verdict=report.verdict.value, report=report.to_dict())
         return result, f"{spec}: {report}"
     return result, f"{spec}: ERROR\n  {result['error']['message']}"
+
+
+@contextmanager
+def _kernel_messages_on_stderr() -> Iterator[None]:
+    """Keep the CAD kernel's messages out of the results.
+
+    It is C++ and writes to file descriptor 1 itself, so replacing sys.stdout
+    would not stop it. C also buffers what it writes, so that has to be flushed
+    while the descriptor still points to standard error.
+    """
+    sys.stdout.flush()
+    saved = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        yield
+    finally:
+        ctypes.CDLL("ucrtbase" if os.name == "nt" else None).fflush(None)
+        os.dup2(saved, 1)
+        os.close(saved)
 
 
 def _inspect(args: argparse.Namespace) -> int:
