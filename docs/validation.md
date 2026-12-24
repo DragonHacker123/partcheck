@@ -43,7 +43,7 @@ The answer must be a fail, inconclusive or a clear error, never a pass.
 | Tried | Result |
 |---|---|
 | Empty and cut-off STEP files, and files that are not STEP | error |
-| 593 variants of two STEP files, each cut short or with one line missing | error, or the right part if nothing was lost |
+| 1 594 variants of four STEP files, each cut short or with one line missing | error, or the right part if nothing was lost |
 | Several solids, loose surfaces, surfaces only, five sides of a box, a solid that crosses itself | error |
 | Parts from 0.0001 mm to 10 km across | read correctly |
 | Selectors that match nothing, or a point off every face | error that lists the faces |

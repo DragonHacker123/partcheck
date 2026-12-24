@@ -1,7 +1,11 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/opensourcedragon/partcheck/main/src/partcheck/partcheck-v1.schema.json
 #
-# A cap bolted over the end of a pipe that holds compressed air. Bolts and seal
-# are not modelled: the wall of the bolt hole is held still. This is a quarter of the cap.
+# A cap bolted over the end of a pipe that holds compressed air. This is a quarter of it.
+#
+# The bolts are not modelled. They are taken to be tight enough that the flange never lifts off the
+# pipe, so its underside can slide but not rise. Holding the walls of the bolt holes still instead
+# gives no answer: at the edge of a rigid clamp, the stress has no limit in theory.
+#
 # Made with build123d: see part.py.
 
 version: 1
@@ -9,7 +13,7 @@ part: pressure-cap.step
 material: stainless-304
 
 fix:
-  - {radius: 4.5 mm, count: 1}
+  - {faces: bottom, axes: [z]}
   # The two cut faces: nothing crosses from one quarter to the next.
   - {faces: left, axes: [x]}
   - {faces: front, axes: [y]}
