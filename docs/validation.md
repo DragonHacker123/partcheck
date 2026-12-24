@@ -8,7 +8,30 @@ numbers below are from CalculiX 2.21 and Gmsh 5.0.0 on Linux.
 Whole checks, from STEP file to report. "Ratio" is partcheck's result over the reference. Each folder in
 [benchmarks](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks) has the formula, where it is published, and the reason for the tolerance.
 
-BENCHMARKTABLE
+| Benchmark | Case | Compared | Ratio | Allowed |
+|---|---|---|---|---|
+| [Bar in tension](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/bar-in-tension) |  | displacement | 1.00000 | 0.99995 to 1.0001 |
+| [Bar in tension](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/bar-in-tension) |  | stress | 0.99999 | 0.99995 to 1.0001 |
+| [Cantilever deflection](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-deflection) | ν = 0.0 | tip deflection | 0.99995 | 0.999 to 1.001 |
+| [Cantilever deflection](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-deflection) | ν = 0.3 | tip deflection | 0.99186 | 0.97461 to 1.001 |
+| [Simply supported beam](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/simply-supported-beam) |  | deflection in the middle | 1.00019 | 0.9978 to 1.0013 |
+| [Simply supported beam](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/simply-supported-beam) |  | peak stress | 1.00030 | 0.99 to 1.01 |
+| [Simply supported beam](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/simply-supported-beam) |  | position of the peak along the beam | 1.00000 | 0.98 to 1.0001 |
+| [Plate with a hole](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/plate-with-a-hole) |  | peak stress | 1.00886 | 0.97 to 1.03 |
+| [Plate with a hole](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/plate-with-a-hole) |  | peak's distance across the load | 1.00000 | 0.85 to 1.01 |
+| [Plate with a hole](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/plate-with-a-hole) |  | peak's distance from the axis | 1.00000 | 0.99 to 1.01 |
+| [Thick cylinder under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-cylinder) |  | displacement | 1.00021 | 0.998 to 1.002 |
+| [Thick cylinder under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-cylinder) |  | peak von Mises stress | 1.00351 | 0.99 to 1.01 |
+| [Thick cylinder under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-cylinder) |  | peak's distance from the axis | 1.00000 | 0.999 to 1.001 |
+| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | displacement | 1.00070 | 0.998 to 1.002 |
+| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | peak von Mises stress | 1.00090 | 0.99 to 1.01 |
+| [Thick sphere under pressure](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/thick-sphere) |  | peak's distance from the centre | 1.00000 | 0.999 to 1.001 |
+| [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.0 | first frequency | 0.99960 | 0.998 to 1.001 |
+| [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.0 | second frequency over first | 0.99876 | 0.99 to 1.01 |
+| [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.3 | first frequency | 1.00224 | 0.998 to 1.0074 |
+| [Cantilever frequency](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/cantilever-frequency) | ν = 0.3 | second frequency over first | 0.99762 | 0.99 to 1.01 |
+| [NAFEMS LE1, elliptic membrane](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/nafems-le1-elliptic-membrane) |  | stress along the edge at D | 0.99713 | 0.97 to 1.03 |
+| [NAFEMS LE1, elliptic membrane](https://github.com/opensourcedragon/partcheck/tree/main/benchmarks/nafems-le1-elliptic-membrane) |  | the same, middle over surface | 1.01517 | 0.97 to 1.03 |
 
 A plate thick enough for NAFEMS LE10 is not covered. LE10 is held along a line, and partcheck holds only whole faces, so
 LE1 is used instead.

@@ -35,7 +35,7 @@ def test_benchmark(name, case, tmp_path):
     compared = case.compare(Result(report, tmp_path / "work"))
     assert compared
     lines = [
-        f"| {name} | {case.name} | {c.what} | {c.ratio:.5f} | {c.low:.5g} to {c.high:.5g} |" for c in compared
+        f"| {name} | {case.name} | {c.what} | {c.ratio:.5f} | {c.low:.6g} to {c.high:.6g} |" for c in compared
     ]
     print(*lines, sep="\n")
     if table := os.environ.get("PARTCHECK_BENCHMARK_TABLE"):
