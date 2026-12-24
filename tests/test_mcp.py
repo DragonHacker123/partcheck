@@ -8,7 +8,9 @@ import subprocess
 import sys
 import time
 from contextlib import asynccontextmanager, suppress
+from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 
 import anyio
 import build123d as bd
@@ -17,7 +19,7 @@ import pytest
 from helpers import box, bracket, save
 from mcp import Client, MCPError, StdioServerParameters
 
-from partcheck import BUILTIN_MATERIALS, cli
+from partcheck import BUILTIN_MATERIALS, cli, jobs
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 SPEC = """\
@@ -291,6 +293,20 @@ def test_run_check_and_get_report(parts, temp):
     assert report["reaction_force_n"][2] == pytest.approx(100, abs=0.1)
     # Compact: neither the mesh nor the fields of results.
     assert len(json.dumps(summary)) < 4000 and len(json.dumps(report)) < 8000
+
+
+def test_progress_goes_up_even_when_the_clock_does_not(parts, monkeypatch):
+    # The clock of Windows moves in steps of 16 ms, so two reports can fall at the same time.
+    monkeypatch.setattr(jobs, "time", SimpleNamespace(monotonic=lambda: 7.0))
+    monkeypatch.setattr(jobs, "_HEARTBEAT_S", 0.01)
+    seen = []
+
+    async def on_progress(seconds, message):
+        seen.append(seconds)
+
+    files = {"bar.step": (parts / "bar.step").read_bytes()}
+    anyio.run(jobs.run_job, {"name": "inspect", "part": "bar.step"}, files, 60, on_progress)
+    assert len(seen) > 2 and all(a < b for a, b in pairwise(seen))
 
 
 @pytest.mark.solver

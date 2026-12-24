@@ -88,10 +88,15 @@ async def _converse(
     assert process.stdin is not None and process.stdout is not None
     started = time.monotonic()
     message = "reading the part"
+    reported = -0.001
     answer = None
 
     async def report() -> None:
-        await on_progress(time.monotonic() - started, message)
+        # MCP wants every report to be higher than the last, but the clock of Windows
+        # stands still for 16 ms at a time.
+        nonlocal reported
+        reported = max(time.monotonic() - started, reported + 0.001)
+        await on_progress(reported, message)
 
     async def heartbeat() -> None:
         # Some clients give up on a call that says nothing for a while.
