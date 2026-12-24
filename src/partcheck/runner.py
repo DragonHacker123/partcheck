@@ -12,11 +12,11 @@ import numpy as np
 
 from . import ccx, loads
 from .errors import MeshError, SelectionError, SpecError
-from .geometry import Part, load_step, select_faces, singular_edges
+from .geometry import Part, distance_off, face_info, load_step, select_faces, singular_edges
 from .mesh import Floats, Ints, Mesh, mesh_part
-from .report import CheckResult, MeshLevel, Report, Verdict
+from .report import CheckResult, FacesUsed, MeshLevel, Report, Verdict
 from .settings import MIN_LEVELS, Settings
-from .spec import FaceSelector, ForceLoad, Spec
+from .spec import FaceSelector, ForceLoad, PressureLoad, Spec
 from .tools import Tool, find_ccx, find_gmsh
 
 # A mesh only counts if it has this many times the nodes of the one before.
@@ -239,13 +239,24 @@ class _Run:
                 judge("first natural frequency", self.frequency, needs.min_frequency_hz, "Hz", at_least=True)
             )
         last, static = self.levels[-1], self.static
+        faces = face_info(self.part)
         return Report(
             verdict=overall([c.verdict for c in checks]),
             checks=tuple(checks),
             levels=tuple(self.levels),
             material=material,
+            fixtures=tuple(
+                FacesUsed(f"held along {', '.join(fixture.axes)}", tuple(faces[i] for i in chosen))
+                for fixture, chosen in zip(self.spec.fixtures, self.fixture_faces, strict=True)
+            ),
+            loads=tuple(
+                FacesUsed(_describe_load(load), tuple(faces[i] for i in chosen))
+                for load, chosen in zip(self.spec.loads, self.load_faces, strict=True)
+            ),
             safety_factor=(
-                material.yield_strength_mpa / last.peak_von_mises_mpa if last.peak_von_mises_mpa else None
+                material.yield_strength_mpa / last.peak_von_mises_mpa
+                if last.peak_von_mises_mpa and self.stress.settled
+                else None
             ),
             applied_force_n=_triple(static.applied_force) if static else None,
             reaction_force_n=_triple(static.reaction_force) if static else None,
@@ -268,6 +279,14 @@ class _Run:
     def _warnings(self) -> list[str]:
         warnings = []
         last = self.levels[-1]
+        items = (*self.spec.fixtures, *self.spec.loads)
+        for item, chosen in zip(items, self.fixture_faces + self.load_faces, strict=True):
+            point = item.faces.nearest_mm
+            if point is not None and (off := distance_off(self.part, chosen[0], point)):
+                warnings.append(
+                    "the point ({:g}, {:g}, {:g}) mm is not on a face; ".format(*point)
+                    + f"the closest one that fits is {off:.3g} mm away. Check the point and its unit"
+                )
         if self.spec.loads and not self.spec.requirements.need_static:
             warnings.append("the loads were not used: no requirement depends on them")
         if last.peak_is_on_clamp and self.stress.settled:
@@ -336,6 +355,12 @@ def _select(part: Part, selector: FaceSelector, where: str) -> list[int]:
         return select_faces(part, selector)
     except SelectionError as error:
         raise SelectionError(f"{where}: {error}") from error
+
+
+def _describe_load(load: ForceLoad | PressureLoad) -> str:
+    if isinstance(load, ForceLoad):
+        return "force of ({:g}, {:g}, {:g}) N".format(*load.force_n)
+    return f"pressure of {load.pressure_mpa:g} MPa"
 
 
 def _first_size(part: Part, settings: Settings) -> float:

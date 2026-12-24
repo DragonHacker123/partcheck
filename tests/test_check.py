@@ -156,6 +156,34 @@ def test_warnings(bar):
     assert any("not used" in warning for warning in unused.warnings)
 
 
+def test_a_stress_that_did_not_settle_gives_no_safety_factor(tmp_path):
+    """Even in a pass, when only the displacement was asked about."""
+    part = save(bracket(None), tmp_path)
+    report = check(
+        part, clamped("zmax", "xmax", (0, 0, -100), max_displacement_mm=5), Settings(max_nodes=20_000)
+    )
+    assert report.verdict is Verdict.PASS and report.levels[-1].peak_von_mises_mpa > 0
+    assert report.safety_factor is None and report.to_dict()["safety_factor"] is None
+    assert "safety factor: unknown" in str(report)
+
+
+def test_the_report_names_the_faces_and_doubts_a_point_that_is_not_on_one(bar):
+    def run(point):
+        load = ForceLoad(faces=FaceSelector(nearest_mm=point), force_n=DOWN)
+        spec = clamped("xmin", "xmax", DOWN, max_displacement_mm=5)
+        return check(bar, dataclasses.replace(spec, loads=(load,)), Settings(max_nodes=20_000))
+
+    right = run((100, 5, 2.5))
+    assert "held along x, y, z: plane at (0, 5, 2.5)" in str(right)
+    assert "force of (0, 0, -20) N: plane at (100, 5, 2.5)" in str(right)
+    assert right.to_dict()["loads"][0]["faces"][0]["centre_mm"] == pytest.approx([100, 5, 2.5])
+    assert not any("not on a face" in warning for warning in right.warnings)
+
+    in_metres = run((0.1, 0.005, 0.0025))
+    assert "force of (0, 0, -20) N: plane at (50, 5, 0)" in str(in_metres)
+    assert any("(0.1, 0.005, 0.0025) mm is not on a face" in warning for warning in in_metres.warnings)
+
+
 def test_a_peak_on_a_clamp_is_pointed_out(tmp_path):
     """A stubby block in tension is stressed most along the edge of its clamp."""
     spec = clamped("xmin", "xmax", (1000, 0, 0), min_safety_factor=1)

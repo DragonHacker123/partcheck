@@ -27,6 +27,8 @@ _ANGLE_TOL_DEG = 1.0
 # far tighter than any real feature.
 _POSITION_TOL = 1e-5
 _RADIUS_TOL = 1e-4
+# suggest_selectors rounds points to 0.001 mm, which moves them by less than this.
+_ROUNDING_MM = 1e-3
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,12 @@ def select_faces(part: Part, selector: FaceSelector) -> list[int]:
             f"The part's faces are:\n{describe_faces(part)}"
         )
     return matches
+
+
+def distance_off(part: Part, index: int, point: tuple[float, float, float]) -> float:
+    """How far a point is from a face, or 0 if it is on it to within a rounded coordinate."""
+    distance = part.faces[index].distance_to(bd.Vector(*point))
+    return distance if distance > _ROUNDING_MM + _POSITION_TOL * part.diagonal else 0.0
 
 
 def singular_edges(part: Part, fixture_faces: Iterable[int]) -> list[bd.Edge]:
