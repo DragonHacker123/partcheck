@@ -107,8 +107,10 @@ Otherwise, describe the faces. A face must meet every criterion given.
 | `nearest` | of the faces left, the one closest to this point |
 | `count` | the number of faces you expect; any other number is an error |
 
-The report lists the faces that each fixture and load was applied to. It also warns you if a
-`nearest` point is not on the face that it chose, which can mean a mistyped point or unit.
+The report lists the faces that each fixture and load was applied to. A `nearest` point need not be
+exact, but one that is above or below the flat face that it chose is an error, because it can mean a
+mistyped point or unit. It is only a warning if you give another criterion too, such as `normal`, or if
+the face is curved.
 
 `partcheck inspect part.step` prints a selector for each face. Faces cannot be chosen by index,
 because the numbers change when the part does. If nothing matches, the error lists every face.
@@ -131,6 +133,9 @@ A load has faces, and either a `force` or a `pressure`:
 - `force`: the total force `[x, y, z]`, spread evenly over the area of the faces.
 - `pressure`: acts along the surface normal at every point. Positive pushes into the material.
 
+A load cannot push on a face in a direction in which it is held. The support would take that load instead
+of the part, so it is an error.
+
 All loads act at the same time.
 
 ## Requirements
@@ -140,6 +145,9 @@ All loads act at the same time.
 | `safety_factor` | `">= 2"` | yield strength over peak von Mises stress; at least 1 |
 | `max_displacement` | `"<= 0.5 mm"` | the largest movement anywhere in the part |
 | `first_frequency` | `">= 100 Hz"` | the first natural frequency of the part, held but not loaded |
+
+If the stress is above yield, `max_displacement` cannot pass, because the part would move further than
+calculated.
 
 Keep the quotes: `>` has a meaning of its own in YAML.
 
