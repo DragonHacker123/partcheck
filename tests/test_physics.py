@@ -16,6 +16,8 @@ from partcheck import FaceSelector, Fixture, ForceLoad, PressureLoad, Requiremen
 
 pytestmark = pytest.mark.solver
 SAME_MESH = 1e-4
+# Enough for at least three meshes of each part. What holds on the same mesh holds on any.
+SMALL = Settings(max_nodes=15_000)
 ALL = Requirements(min_safety_factor=1, max_displacement_mm=1e9, min_frequency_hz=1e-9)
 
 
@@ -47,7 +49,7 @@ def spec(name: str, factor: float = 1.0, material=STEEL) -> Spec:
 @pytest.fixture(scope="module", params=PARTS)
 def solved(request, tmp_path_factory):
     path = save(PARTS[request.param](), tmp_path_factory.mktemp(request.param))
-    return request.param, path, check(path, spec(request.param), Settings(max_nodes=40_000))
+    return request.param, path, check(path, spec(request.param), SMALL)
 
 
 def assert_levels_scale(one, other, stress=1.0, displacement=1.0, frequency=1.0):
@@ -62,14 +64,14 @@ def assert_levels_scale(one, other, stress=1.0, displacement=1.0, frequency=1.0)
 
 def test_twice_the_load_gives_twice_the_stress_and_displacement(solved):
     name, path, once = solved
-    twice = check(path, spec(name, 2), Settings(max_nodes=40_000))
+    twice = check(path, spec(name, 2), SMALL)
     assert_levels_scale(once, twice, stress=2, displacement=2)
 
 
 def test_a_stiffer_material_bends_less(solved):
     name, path, soft = solved
     material = dataclasses.replace(STEEL, youngs_modulus_mpa=3 * STEEL.youngs_modulus_mpa)
-    stiff = check(path, spec(name, material=material), Settings(max_nodes=40_000))
+    stiff = check(path, spec(name, material=material), SMALL)
     assert_levels_scale(soft, stiff, displacement=1 / 3, frequency=math.sqrt(3))
 
 
@@ -97,7 +99,7 @@ def test_moving_and_turning_everything_changes_nothing(tmp_path, name):
         inside = (bd.Pos(300, -200, 1000) * turn * found).position_at(0.4, 0.3)
         return FaceSelector(kind="plane", normal=turned(normals[side]), nearest_mm=tuple(inside), count=1)
 
-    settings = Settings(max_nodes=60_000, stress_tolerance=0.03)
+    settings = Settings(max_nodes=40_000, stress_tolerance=0.03)
     here = check(save(part, tmp_path), spec(name), settings)
     there_spec = Spec(
         material=STEEL,
@@ -113,21 +115,26 @@ def test_moving_and_turning_everything_changes_nothing(tmp_path, name):
         assert b.peak_von_mises_mpa == pytest.approx(a.peak_von_mises_mpa, rel=0.06)
 
 
-@pytest.mark.parametrize("scale", [1e-3, 1e-1, 1e3])
-def test_tiny_and_huge_parts_behave_like_any_other(tmp_path, scale):
-    """The same shape at another scale, with force to match, has the same stress."""
+def scaled_plate(folder, factor):
+    """The finest level of a plate with a hole, at a scale, with force to match."""
     plate = (bd.Box(40, 20, 4) - bd.Cylinder(4, 10)).solids()[0]
+    force = ForceLoad(faces=at("xmax"), force_n=(500 * factor**2, 0, 100 * factor**2))
+    setup = Spec(material=STEEL, fixtures=(Fixture(faces=at("xmin")),), loads=(force,), requirements=ALL)
+    return check(save(bd.scale(plate, factor), folder), setup, Settings(max_nodes=25_000)).levels[-1]
 
-    def run(factor):
-        part = save(bd.scale(plate, factor), tmp_path)
-        force = ForceLoad(faces=at("xmax"), force_n=(500 * factor**2, 0, 100 * factor**2))
-        setup = Spec(material=STEEL, fixtures=(Fixture(faces=at("xmin")),), loads=(force,), requirements=ALL)
-        return check(part, setup, Settings(max_nodes=40_000)).levels[-1]
 
-    normal, scaled = run(1), run(scale)
-    assert scaled.peak_von_mises_mpa == pytest.approx(normal.peak_von_mises_mpa, rel=0.06)
-    assert scaled.max_displacement_mm == pytest.approx(scale * normal.max_displacement_mm, rel=0.02)
-    assert scaled.frequencies_hz[0] == pytest.approx(normal.frequencies_hz[0] / scale, rel=0.01)
+@pytest.fixture(scope="module")
+def normal_size(tmp_path_factory):
+    return scaled_plate(tmp_path_factory.mktemp("plate"), 1)
+
+
+@pytest.mark.parametrize("scale", [1e-3, 1e-1, 1e3])
+def test_tiny_and_huge_parts_behave_like_any_other(tmp_path, normal_size, scale):
+    """The same shape at another scale, with force to match, has the same stress."""
+    scaled = scaled_plate(tmp_path, scale)
+    assert scaled.peak_von_mises_mpa == pytest.approx(normal_size.peak_von_mises_mpa, rel=0.06)
+    assert scaled.max_displacement_mm == pytest.approx(scale * normal_size.max_displacement_mm, rel=0.02)
+    assert scaled.frequencies_hz[0] == pytest.approx(normal_size.frequencies_hz[0] / scale, rel=0.01)
 
 
 @pytest.mark.parametrize("nu", [0.45, 0.49, 0.499])

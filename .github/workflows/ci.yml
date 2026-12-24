@@ -34,11 +34,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-latest, python: "3.12", gmsh: pip }
-          - { name: "Linux, Gmsh from apt", os: ubuntu-24.04, python: "3.13", gmsh: apt }
-          - { name: macOS, os: macos-latest, python: "3.12", gmsh: pip }
-          - { name: "macOS, Intel", os: macos-15-intel, python: "3.12", gmsh: pip }
-          - { name: Windows, os: windows-latest, python: "3.12", gmsh: pip }
+          # The slow tests run beside the others, except on Macs, which are often in short supply.
+          - { name: Linux, os: ubuntu-latest, python: "3.12", gmsh: pip, tests: most }
+          - { name: "Linux, physics", os: ubuntu-latest, python: "3.12", gmsh: pip, tests: physics }
+          - { name: "Linux, Gmsh from apt", os: ubuntu-24.04, python: "3.13", gmsh: apt, tests: most }
+          - { name: "Linux, Gmsh from apt, physics", os: ubuntu-24.04, python: "3.13", gmsh: apt, tests: physics }
+          - { name: macOS, os: macos-latest, python: "3.12", gmsh: pip, tests: all }
+          - { name: "macOS, Intel", os: macos-15-intel, python: "3.12", gmsh: pip, tests: all }
+          - { name: Windows, os: windows-latest, python: "3.12", gmsh: pip, tests: most }
+          - { name: "Windows, physics", os: windows-latest, python: "3.12", gmsh: pip, tests: physics }
     env:
       # Without this, a failed solver install would skip the benchmarks quietly.
       PARTCHECK_REQUIRE_SOLVERS: "1"
@@ -81,17 +85,28 @@ jobs:
       - run: python -m pip install .[mcp] --group dev
       - name: Check the tools that will be tested
         run: partcheck doctor
-      - run: python -m pytest -v -n auto --durations=15
+      - name: Test
+        shell: bash
         env:
           PARTCHECK_BENCHMARK_TABLE: benchmarks.md
+          SLOW: tests/test_benchmarks.py tests/test_physics.py
+        run: |
+          case "${{ matrix.tests }}" in
+            most) chosen="tests $(printf -- '--ignore=%s ' $SLOW)" ;;
+            physics) chosen="$SLOW" ;;
+            all) chosen=tests ;;
+          esac
+          python -m pytest -v -n auto --dist worksteal --durations=15 $chosen
       - name: Show how close the benchmarks came
-        if: always()
+        if: always() && matrix.tests != 'most'
         shell: bash
         run: |
           { echo "| Benchmark | Case | Compared | Ratio | Allowed |"; echo "|---|---|---|---|---|"; sort benchmarks.md; } | tee -a "$GITHUB_STEP_SUMMARY"
       # What a user would do first, with the installed package and the real solver.
       - run: partcheck run examples/bracket.partcheck.yaml
-      - run: python -m pytest -v examples
+        if: matrix.tests != 'physics'
+      - run: python -m pytest -v -n auto examples
+        if: matrix.tests != 'physics'
 
   action:
     name: GitHub Action, ${{ matrix.os }}
