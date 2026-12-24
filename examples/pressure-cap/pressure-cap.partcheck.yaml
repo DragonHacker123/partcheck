@@ -1,22 +1,26 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/opensourcedragon/partcheck/main/src/partcheck/partcheck-v1.schema.json
 #
 # A cap bolted over the end of a pipe that holds compressed air. Bolts and seal
-# are not modelled: the walls of the bolt holes are held still.
+# are not modelled: the wall of the bolt hole is held still. This is a quarter of the cap.
 # Made with build123d: see part.py.
 
 version: 1
 part: pressure-cap.step
 material: stainless-304
 
-fix: {radius: 3.3 mm, count: 6}
+fix:
+  - {radius: 4.5 mm, count: 1}
+  # The two cut faces: nothing crosses from one quarter to the next.
+  - {faces: left, axes: [x]}
+  - {faces: front, axes: [y]}
 
 # 20 bar on everything that the air touches: the wall, the rounded corner and the top.
 load:
-  - faces: {nearest: [25, 0, 5]}
+  - faces: {radius: 25 mm, count: 1}
     pressure: 20 bar
-  - faces: {kind: torus, nearest: [23.828, 0, 20.828]}
+  - faces: {kind: torus, nearest: [16.848, 16.848, 20.828]}
     pressure: 20 bar
-  - faces: {nearest: [0, 0, 22]}
+  - faces: {normal: [0, 0, -1], nearest: [8, 8, 22]}
     pressure: 20 bar
 
 require:

@@ -173,7 +173,9 @@ def _inspect(args: argparse.Namespace) -> int:
 
     part = load_step(args.part)
     size = " x ".join(f"{b - a:.5g}" for a, b in zip(part.lower, part.upper, strict=True))
-    lower, upper = (" ".join(f"{v:.5g}" for v in corner) for corner in (part.lower, part.upper))
+    lower, upper = (
+        " ".join(f"{round(v, 6) + 0.0:.5g}" for v in corner) for corner in (part.lower, part.upper)
+    )
     print(f"{args.part}: {size} mm, from ({lower}) to ({upper}), volume {part.volume:.5g} mm3\n")
     rows = [("index", "type", "area mm2", "center mm", "direction or radius", "selector")]
     for face, selector in zip(face_info(part), suggest_selectors(part), strict=True):
