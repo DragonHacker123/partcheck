@@ -63,12 +63,13 @@ async def run_job(
         try:
             with anyio.move_on_after(time_limit_s) as limit:
                 answer = await _converse(process, {**job, "time_limit_s": time_limit_s}, on_progress)
+            # Before stopping it: on Windows it then deletes this folder itself.
+            output = (folder / "worker.log").read_text(encoding="utf-8", errors="replace")
         finally:
             with anyio.CancelScope(shield=True):
                 await _stop(process)
         if limit.cancelled_caught:
             raise JobError(f"stopped at the time limit of {time_limit_s:g} s")
-        output = (folder / "worker.log").read_text(encoding="utf-8", errors="replace")
         if output.strip():
             logger.debug("worker output:\n%s", output)
         if answer is None:

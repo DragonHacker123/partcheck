@@ -309,6 +309,26 @@ def test_progress_goes_up_even_when_the_clock_does_not(parts, monkeypatch):
     assert len(seen) > 2 and all(a < b for a, b in pairwise(seen))
 
 
+def test_a_worker_may_delete_its_folder_when_it_is_stopped(parts, temp, monkeypatch):
+    # On Windows it does, and can be faster than the server.
+    stop = jobs._stop
+
+    async def stop_and_delete(process):
+        await stop(process)
+        for folder in temp.iterdir():
+            shutil.rmtree(folder)
+
+    async def on_progress(seconds, message):
+        pass
+
+    monkeypatch.setattr("tempfile.tempdir", str(temp))
+    monkeypatch.setattr(jobs, "_stop", stop_and_delete)
+    files = {"bar.step": (parts / "bar.step").read_bytes()}
+    job = {"name": "inspect", "part": "bar.step"}
+    assert len(anyio.run(jobs.run_job, job, files, 60, on_progress)["faces"]) == 6
+    assert_nothing_left(temp)
+
+
 @pytest.mark.solver
 def test_fail_and_inconclusive_cannot_be_taken_for_a_pass(parts, temp):
     async def body(client):
