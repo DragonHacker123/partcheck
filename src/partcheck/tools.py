@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,9 @@ from .errors import PartcheckError, ToolNotFoundError
 CCX_ENV_VAR = "PARTCHECK_CCX"
 GMSH_ENV_VAR = "PARTCHECK_GMSH"
 _DLL_NOT_FOUND = 0xC0000135  # Windows' exit code when a program cannot load
+
+_running: set[subprocess.Popen[str]] = set()
+_starting = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,7 @@ class Tool:
             done = subprocess.run(
                 [*self.command, flag],
                 env=_environment(Path(self.command[0])),
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 errors="replace",
@@ -93,30 +98,56 @@ def run(
         (cwd / name).unlink(missing_ok=True)
     log = cwd / f"{tool.name}-{Path(args[-1]).stem}.log"
     try:
-        done = subprocess.run(
-            [*tool.command, *args],
+        output, code = _run_to_end([*tool.command, *args], cwd, timeout_s)
+    except subprocess.TimeoutExpired as expired:
+        raise error(f"{tool.name} did not finish within {timeout_s:g} s") from expired
+    except OSError as failure:
+        raise error(f"cannot start {tool.command[0]}: {failure}") from failure
+    log.write_text(output, encoding="utf-8")
+    if code == _DLL_NOT_FOUND:
+        raise error(f"{tool.command[0]} cannot start: Windows could not find a DLL that it needs")
+    if code != 0:
+        raise error(f"{tool.name} exited with code {code}:\n{tail(output)}")
+    for name in writes:
+        if not (cwd / name).is_file():
+            raise error(f"{tool.name} did not write {name}:\n{tail(output)}")
+    return output
+
+
+def _run_to_end(command: list[str], cwd: Path, timeout_s: float) -> tuple[str, int]:
+    """Like ``subprocess.run``, but :func:`stop_all` can reach the program."""
+    with _starting:
+        process = subprocess.Popen(
+            command,
             cwd=cwd,
-            env=_environment(Path(tool.command[0])),
+            env=_environment(Path(command[0])),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             errors="replace",
-            timeout=timeout_s,
         )
-    except subprocess.TimeoutExpired as expired:
-        raise error(f"{tool.name} did not finish within {timeout_s:g} s") from expired
-    except OSError as failure:
-        raise error(f"cannot start {tool.command[0]}: {failure}") from failure
-    log.write_text(done.stdout, encoding="utf-8")
-    if done.returncode == _DLL_NOT_FOUND:
-        raise error(f"{tool.command[0]} cannot start: Windows could not find a DLL that it needs")
-    if done.returncode != 0:
-        raise error(f"{tool.name} exited with code {done.returncode}:\n{tail(done.stdout)}")
-    for name in writes:
-        if not (cwd / name).is_file():
-            raise error(f"{tool.name} did not write {name}:\n{tail(done.stdout)}")
-    return done.stdout
+        _running.add(process)
+    try:
+        with process:
+            try:
+                output, _ = process.communicate(timeout=timeout_s)
+            except BaseException:
+                process.kill()
+                raise
+        return output, process.returncode
+    finally:
+        _running.discard(process)
+
+
+def stop_all() -> None:
+    """Kill every program started by :func:`run`, and let no other one start.
+
+    For a process that is about to exit: any later call to ``run`` waits for ever.
+    """
+    _starting.acquire()
+    for process in list(_running):
+        process.kill()
 
 
 def _environment(program: Path) -> dict[str, str]:

@@ -3,6 +3,7 @@
 import dataclasses
 import math
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from os import PathLike
 from pathlib import Path
@@ -53,6 +54,7 @@ def check(
     settings: Settings | None = None,
     *,
     work_dir: str | PathLike[str] | None = None,
+    on_progress: Callable[[str], None] | None = None,
 ) -> Report:
     """Strength-test the part in ``step_file`` against ``spec``.
 
@@ -61,10 +63,12 @@ def check(
 
     ``work_dir`` keeps the meshes, solver input and logs for inspection. By
     default they go in a temporary folder and are deleted.
+
+    ``on_progress`` is called with a line of text before each slow step.
     """
     settings = settings or Settings()
     part = load_step(step_file)
-    run = _Run(part, spec, settings, find_gmsh(), find_ccx())
+    run = _Run(part, spec, settings, find_gmsh(), find_ccx(), on_progress or _ignore)
     if work_dir is not None:
         Path(work_dir).mkdir(parents=True, exist_ok=True)
         return run.execute(Path(work_dir).resolve())
@@ -72,8 +76,21 @@ def check(
         return run.execute(Path(folder).resolve())
 
 
+def _ignore(message: str) -> None:
+    pass
+
+
 class _Run:
-    def __init__(self, part: Part, spec: Spec, settings: Settings, gmsh: Tool, ccx_tool: Tool) -> None:
+    def __init__(
+        self,
+        part: Part,
+        spec: Spec,
+        settings: Settings,
+        gmsh: Tool,
+        ccx_tool: Tool,
+        on_progress: Callable[[str], None],
+    ) -> None:
+        self.on_progress = on_progress
         self.part, self.spec, self.settings = part, spec, settings
         self.gmsh, self.ccx = gmsh, ccx_tool
         self.fixture_faces = [
@@ -126,6 +143,7 @@ class _Run:
         return self.levels[-1].nodes / self.levels[-2].nodes
 
     def _mesh(self, size: float, per_circle: int, folder: Path) -> Mesh:
+        self.on_progress(f"mesh {len(self.levels) + 1}: meshing with elements of {size:.3g} mm")
         needed = {face for faces in self.fixture_faces + self.load_faces for face in faces}
         return mesh_part(
             self.part,
@@ -146,6 +164,7 @@ class _Run:
         level = MeshLevel(size_mm=size, nodes=len(mesh.nodes), elements=len(mesh.tets))
         if self.spec.requirements.need_static:
             forces = self._forces(mesh, fixed)
+            self.on_progress(f"mesh {len(self.levels) + 1}: solving {len(mesh.nodes)} nodes for stress")
             result = ccx.solve_static(mesh, forces, fixed, self.ccx, folder, self.settings.timeout_s)
             peak = int(result.von_mises.argmax())
             peak_stress = float(result.von_mises[peak])
@@ -161,6 +180,7 @@ class _Run:
             self.displacement.values.append(displacement)
             self.static = result
         if self.spec.requirements.need_modal:
+            self.on_progress(f"mesh {len(self.levels) + 1}: solving {len(mesh.nodes)} nodes for frequencies")
             frequencies = ccx.solve_modal(self.ccx, folder, self.settings.timeout_s)
             level = dataclasses.replace(level, frequencies_hz=tuple(frequencies))
             self.frequency.values.append(frequencies[0])

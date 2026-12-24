@@ -8,6 +8,9 @@ from pathlib import Path
 from typing import get_args
 
 import build123d as bd
+from nanocct.IFSelect import IFSelect_ReturnStatus
+from nanocct.STEPConstruct import STEPConstruct_ExternRefs
+from nanocct.STEPControl import STEPControl_Reader
 
 from .errors import GeometryError, SelectionError
 from .spec import FaceSelector, Side
@@ -74,6 +77,26 @@ def load_step(path: str | PathLike[str]) -> Part:
         volume=solid.volume,
         area=solid.area,
     )
+
+
+def refuse_external_files(path: str | PathLike[str]) -> None:
+    """Raise an error if the STEP file takes geometry from other files.
+
+    ``load_step`` follows such references wherever they point. That is fine for
+    a person's own part, but not for a program that may only read some folders.
+    This asks the CAD kernel, because STEP can write a reference in several ways.
+    """
+    reader = STEPControl_Reader()
+    if reader.ReadFile(str(path)) != IFSelect_ReturnStatus.IFSelect_RetDone:
+        # Asking an empty reader for references would crash the process.
+        raise GeometryError(f"cannot read {Path(path).name} as STEP")
+    references = STEPConstruct_ExternRefs(reader.WS())
+    references.LoadExternRefs()
+    if references.NbExternRefs():
+        raise GeometryError(
+            f"{Path(path).name} takes geometry from other files, which is not allowed here. "
+            "Export the part as one STEP file"
+        )
 
 
 def select_faces(part: Part, selector: FaceSelector) -> list[int]:

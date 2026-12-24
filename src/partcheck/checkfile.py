@@ -11,7 +11,7 @@ it. The file is data: nothing in it is ever evaluated.
 import dataclasses
 import difflib
 import re
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from os import PathLike
@@ -94,24 +94,41 @@ class CheckFile:
     def load(cls, path: str | PathLike[str]) -> "CheckFile":
         """Read a ``.yaml`` file. A mistake in it is a :class:`SpecError`."""
         path = Path(path)
-        try:
-            return _parse(_read_yaml(path), path)
-        except SpecError as error:
-            raise type(error)(f"{path.name}: {error}") from error
+        with _naming(path.name):
+            text = _read_text(path)
+        return cls.parse(text, path)
 
-    def run(self) -> Report:
+    @classmethod
+    def parse(
+        cls, text: str, path: str | PathLike[str], find_part: Callable[[Path], Path] | None = None
+    ) -> "CheckFile":
+        """Read the text of a check file that belongs at ``path``.
+
+        ``find_part`` is given the path of the part and returns the file to use
+        for it, or raises a :class:`SpecError`. By default the file must exist.
+        """
+        path = Path(path)
+        with _naming(path.name):
+            return _parse(_parse_yaml(text), path, find_part or _existing_part)
+
+    def run(
+        self,
+        *,
+        work_dir: str | PathLike[str] | None = None,
+        on_progress: Callable[[str], None] | None = None,
+    ) -> Report:
         """Check the part. See :func:`partcheck.check`."""
         from .runner import check  # loads the CAD kernel, which takes seconds
 
         try:
-            return check(self.part, self.spec, self.settings)
+            return check(self.part, self.spec, self.settings, work_dir=work_dir, on_progress=on_progress)
         except PartcheckError as error:
             # The runner knows these by the names of the Python API.
             message = re.sub(r"^fixtures(?=\[)", "fix", re.sub(r"^loads(?=\[)", "load", str(error)))
             raise type(error)(f"{self.path.name}: {message}") from error
 
 
-def _parse(data: Any, path: Path) -> CheckFile:
+def _parse(data: Any, path: Path, find_part: Callable[[Path], Path]) -> CheckFile:
     if not isinstance(data, Mapping):
         raise SpecError(f"the file must hold keys and values, such as '{_EXAMPLES['part']}'")
     if "version" in data:
@@ -134,7 +151,7 @@ def _parse(data: Any, path: Path) -> CheckFile:
     loads = [_load(item, where) for item, where in _items(data["load"], "load")] if "load" in data else []
     return CheckFile(
         path=path,
-        part=_part(data["part"], path),
+        part=_part(data["part"], path, find_part),
         spec=Spec(
             material=_material(data["material"]),
             fixtures=tuple(fixtures),
@@ -145,10 +162,13 @@ def _parse(data: Any, path: Path) -> CheckFile:
     )
 
 
-def _part(value: Any, path: Path) -> Path:
+def _part(value: Any, path: Path, find_part: Callable[[Path], Path]) -> Path:
     if not isinstance(value, str) or not value.strip():
         raise SpecError(f"part: expected the path of a STEP file, got {value!r}")
-    part = path.parent / value
+    return find_part(path.parent / value)
+
+
+def _existing_part(part: Path) -> Path:
     if not part.is_file():
         raise SpecError(
             f"part: file not found: {part}. A relative path starts from the folder that holds this file"
@@ -222,6 +242,30 @@ def _faces(value: Any, others: tuple[str, ...], where: str) -> tuple[FaceSelecto
     if not inline:
         raise SpecError(f"{where}: does not say which faces. Add for example '{_EXAMPLES['faces']}'")
     return _selector(inline, where), rest
+
+
+def parse_selector(value: Any, where: str = "selector") -> FaceSelector:
+    """Read a selector as it would be written in a check file.
+
+    That is a side, a mapping, or the text of a mapping: ``"{radius: 4 mm}"``.
+    """
+    if isinstance(value, str) and value.lstrip().startswith("{"):
+        with _naming(where):
+            value = _parse_yaml(value)
+    return _selector(value, where)
+
+
+def selector_data(selector: FaceSelector) -> str | dict[str, Any]:
+    """The opposite: what to write in a check file to get this selector."""
+    given = selector.criteria()
+    if selector.count is not None:
+        given["count"] = selector.count
+    # The names in the Python API carry their units; those in a check file do not.
+    data = {name.removesuffix("_mm"): list(v) if isinstance(v, tuple) else v for name, v in given.items()}
+    if selector.at is None:
+        return data
+    side = next(name for name, side in reversed(SIDE_NAMES.items()) if side == selector.at)
+    return side if data.keys() == {"at"} else {**data, "at": side}
 
 
 def _selector(value: Any, where: str) -> FaceSelector:
@@ -410,15 +454,18 @@ for _tag, _pattern, _first in (
     _Loader.add_implicit_resolver(f"tag:yaml.org,2002:{_tag}", re.compile(rf"(?:{_pattern})\Z"), list(_first))
 
 
-def _read_yaml(path: Path) -> Any:
+def _read_text(path: Path) -> str:
     if path.suffix.lower() not in (".yaml", ".yml"):
         raise SpecError("a check file must end in .yaml or .yml")
     try:
-        text = path.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
         raise SpecError(f"file not found: {path}") from error
     except (OSError, UnicodeDecodeError) as error:
         raise SpecError(f"cannot read {path}: {error}") from error
+
+
+def _parse_yaml(text: str) -> Any:
     try:
         return yaml.load(text, Loader=_Loader)  # a stricter SafeLoader
     except yaml.MarkedYAMLError as error:

@@ -1,0 +1,28 @@
+name: Wrong answer
+description: A verdict or number that you believe is wrong. These come first.
+labels: [bug, wrong-answer]
+body:
+  - type: markdown
+    attributes:
+      value: Please read [where it can mislead you](https://github.com/opensourcedragon/partcheck/blob/main/docs/method.md#where-it-can-mislead-you) first.
+  - type: textarea
+    id: input
+    attributes:
+      label: Check file, and the part if you can share it
+      description: Attach the STEP file as a .zip, or describe the shape and its dimensions. Issues are public.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of "partcheck run --json"
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should it be, and how do you know?
+      description: A hand calculation, a published solution, a physical test or another program.
+    validations:
+      required: true

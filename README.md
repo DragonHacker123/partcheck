@@ -19,10 +19,12 @@ require:
 partcheck run bracket.partcheck.yaml
 ```
 
-It covers one solid part, linear static analysis and natural frequencies. It
-does not cover assemblies, contact, plasticity, buckling, fatigue or fluids. It is
-an aid to judgement, not a certification. [docs/method.md](docs/method.md)
-explains how it works and where it can mislead you.
+Use it from the [command line](#the-command-line), in [pytest](#pytest), from
+[Python](#from-python), or let an AI agent use it over [MCP](#ai-agents-mcp).
+
+**It does not replace review by a qualified engineer.** It covers one solid part, linear
+static analysis and natural frequencies, and a pass means only that. Read the
+[limitations](#limitations) before you rely on an answer.
 
 ## Quickstart
 
@@ -61,8 +63,8 @@ explains how it works and where it can mislead you.
      ...
    ```
 
-5. Copy [the example](examples/bracket.partcheck.yaml) and change it to suit your part.
-   [docs/check-files.md](docs/check-files.md) describes every key.
+5. Copy [the example](https://github.com/opensourcedragon/partcheck/blob/main/examples/bracket.partcheck.yaml) and change it to suit your part.
+   [docs/check-files.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/check-files.md) describes every key.
 
 ## Installing
 
@@ -71,6 +73,14 @@ Python 3.12 or newer:
 ```bash
 pip install git+https://github.com/opensourcedragon/partcheck
 ```
+
+With the MCP server for AI agents:
+
+```bash
+pip install "partcheck[mcp] @ git+https://github.com/opensourcedragon/partcheck"
+```
+
+partcheck is not on PyPI yet.
 
 ### Installing Gmsh and CalculiX
 
@@ -108,6 +118,7 @@ later. Check which applies before you redistribute it or offer it over a network
 | `partcheck inspect <part.step>` | lists the faces: index, type, area, centre and a selector |
 | `partcheck materials` | lists the built-in materials and their properties |
 | `partcheck doctor` | finds Gmsh and CalculiX, and gives each a small job to do |
+| `partcheck mcp` | serves AI agents over MCP; see [below](#ai-agents-mcp) |
 
 | Exit code | Meaning |
 |---|---|
@@ -146,6 +157,55 @@ An **inconclusive** result fails the test. To get a warning instead, run pytest 
 `--partcheck-inconclusive=warn`, or set `partcheck_inconclusive = "warn"` in your pytest
 configuration. If a part passes but its report has warnings, pytest shows them in its
 warnings summary. If Gmsh or CalculiX is missing, every check is an error, never a skip.
+
+## AI agents (MCP)
+
+`partcheck mcp` is an [MCP](https://modelcontextprotocol.io) server that runs on your
+computer and talks over standard input and output. It gives an agent five tools:
+
+| Tool | What it does |
+|---|---|
+| `inspect_part` | dimensions, volume and faces of a part, with a selector for each face |
+| `preview_selection` | the faces that a selector matches, with a picture |
+| `run_check` | runs a check file: verdict, key numbers, assumptions and warnings |
+| `get_report` | full details of an earlier run |
+| `list_materials` | the built-in materials |
+
+Install partcheck with the `mcp` extra, Gmsh and CalculiX, and run `partcheck doctor`.
+
+**Claude Code.** In the folder that holds your parts:
+
+```bash
+claude mcp add partcheck -- partcheck mcp
+```
+
+Claude Code starts the server in the folder where you start `claude`, and the server reads
+only that folder. Add `--scope project` before `partcheck` to share the setup with your team
+in `.mcp.json`.
+
+**Claude Desktop, and other clients** that use the same format. Say which folder to
+allow, because these clients do not start the server in your project:
+
+```json
+{
+  "mcpServers": {
+    "partcheck": {
+      "command": "partcheck",
+      "args": ["mcp", "--allow-dir", "/path/to/your/parts"]
+    }
+  }
+}
+```
+
+Claude Desktop reads this from `claude_desktop_config.json`: Settings, Developer, Edit
+Config. If the client cannot find `partcheck`, give its full path, which `which partcheck`
+(`where partcheck` on Windows) prints. Many clients pass on only a few environment variables.
+If you use `PARTCHECK_CCX` or `PARTCHECK_GMSH`, or have changed `PATH`, set them there too,
+with `"env": {"PARTCHECK_CCX": "/path/to/ccx"}`.
+
+The server never changes your files and runs no code from them. It reads only STEP and check
+files inside the allowed folders. [docs/mcp.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/mcp.md) covers the limits, security and
+long runs.
 
 ## From Python
 
@@ -199,10 +259,46 @@ in theory that stress is infinite. Model the fillet that the real part has.
 The largest mesh is 100 000 nodes unless you change it, with `settings` in a check file or
 `Settings` in Python. That took 80 s and 2.3 GB of memory for a small bracket.
 
-## Developing
+## Benchmarks
+
+Whole checks, from STEP file to report, against textbook solutions. "Ratio" is partcheck's
+result over theory.
+
+| Problem | Compared | Ratio | Allowed |
+|---|---|---|---|
+| Block in uniform tension | stress | 0.99999 | 1 ± 0.00005 |
+| Cantilever, ν = 0 | tip deflection | 0.99995 | 0.999 to 1.001 |
+| Cantilever, ν = 0.3 | tip deflection | 0.9919 | 0.975 to 1.001 |
+| Cantilever, ν = 0.3 | first frequency | 1.0022 | 0.998 to 1.007 |
+| Thick cylinder, internal pressure | peak von Mises stress | 1.0035 | 1 ± 0.01 |
+| Plate with a hole | peak stress | 1.0089 | 1 ± 0.03 |
+
+[docs/benchmarks.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/benchmarks.md) has the full table and says why each tolerance is
+what it is. These are simple shapes. They show that the numbers are right for the problem
+posed, not that the problem posed is your real one.
+
+## Limitations
+
+- **It does not replace review by a qualified engineer.** It is an aid to judgement, not a
+  certification. Do not rely on it alone where a failure could hurt someone.
+- **One solid part.** No assemblies, contact, bolts or welds.
+- **Linear and static.** No plasticity, large movements, impact or creep.
+- **Not checked at all:** buckling, fatigue, temperature, residual stress, and the part's
+  own weight.
+- **Ductile metals.** Strength is peak von Mises stress against yield. That does not suit
+  brittle, layered or 3D-printed materials.
+- **Fixed faces are perfectly rigid.** Stress near them is an estimate.
+- **It believes the check file.** A wrong load, face or material gives a confident wrong answer.
+
+[docs/method.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/method.md) explains how it works and where it can mislead you.
+
+## Contributing
+
+New materials and benchmarks are welcome as small pull requests:
+[CONTRIBUTING.md](https://github.com/opensourcedragon/partcheck/blob/main/CONTRIBUTING.md) says what each needs. To set up:
 
 ```bash
-pip install -e . --group dev
+pip install -e ".[mcp]" --group dev
 ```
 
 ```bash
@@ -211,5 +307,9 @@ pytest
 
 Tests that need Gmsh and CalculiX are skipped if either is missing. Set
 `PARTCHECK_REQUIRE_SOLVERS=1`, as CI does, to make that an error.
-[docs/benchmarks.md](docs/benchmarks.md) compares the results with textbook
-solutions.
+[CHANGELOG.md](https://github.com/opensourcedragon/partcheck/blob/main/CHANGELOG.md) lists what has changed.
+
+## Licence
+
+partcheck is under the [MIT licence](https://github.com/opensourcedragon/partcheck/blob/main/LICENSE).
+Gmsh and CalculiX have licences of their own: see [Installing](#installing-gmsh-and-calculix).
