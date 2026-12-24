@@ -165,5 +165,7 @@ def test_the_plugin_does_not_slow_down_other_pytest_runs():
 
 
 @pytest.mark.solver
-def test_the_example_through_pytest(pytester):
-    pytester.runpytest(str(EXAMPLES)).assert_outcomes(passed=1)
+def test_the_examples_through_pytest(pytester):
+    count = len(list(EXAMPLES.rglob("*.partcheck.yaml")))
+    assert count >= 4
+    pytester.runpytest(str(EXAMPLES)).assert_outcomes(passed=count)
