@@ -44,6 +44,7 @@ runs:
         environment-name: partcheck-calculix
         create-args: --channel conda-forge calculix
         init-shell: none
+        generate-run-shell: false # else using this action twice in a job fails at clean-up
 
     - name: Install partcheck and Gmsh
       shell: bash
