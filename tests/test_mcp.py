@@ -134,6 +134,23 @@ async def stopped(temp: Path) -> None:
             await anyio.sleep(0.1)
 
 
+async def ok_once_there_is_room(client, check_file):
+    """Run a check after another one was cancelled.
+
+    The server counts a check as running until its process has exited, which is
+    a moment after the solver and the folder are gone.
+    """
+    deadline = time.monotonic() + 15
+    while True:
+        result = await client.call_tool("run_check", {"check_file": check_file})
+        full = result.is_error and "already running" in result.content[0].text
+        if not full or time.monotonic() > deadline:
+            break
+        await anyio.sleep(0.1)
+    assert not result.is_error, result.content
+    return result.structured_content
+
+
 def _name(process: psutil.Process) -> str:
     try:
         return process.name()
@@ -473,7 +490,7 @@ def test_cancelling_stops_the_solver(parts, temp):
             tasks.cancel_scope.cancel()
         await stopped(temp)
         # The server goes on, and has room for another run.
-        assert (await ok(client, "run_check", check_file="pass.yaml"))["verdict"] == "pass"
+        assert (await ok_once_there_is_room(client, "pass.yaml"))["verdict"] == "pass"
 
     session(parts, temp, "--max-runs", "1")(body)
     assert_nothing_left(temp)
@@ -531,7 +548,7 @@ def test_limits_on_runs_mesh_and_file_size(parts, temp):
             assert "already running" in await refused(client, "run_check", check_file="pass.yaml")
             tasks.cancel_scope.cancel()
         await stopped(temp)
-        found = await ok(client, "run_check", check_file="inconclusive.yaml")
+        found = await ok_once_there_is_room(client, "inconclusive.yaml")
         assert found["verdict"] == "inconclusive"
         assert any("meshes of up to 4000 nodes" in text for text in found["assumptions"])
         report = await ok(client, "get_report", run_id=found["run_id"])
