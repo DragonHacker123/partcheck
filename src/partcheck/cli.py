@@ -57,6 +57,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return code
     except PartcheckError as error:
         print(f"partcheck: error: {error}", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("partcheck: cancelled, no verdict", file=sys.stderr)
     except Exception:
         traceback.print_exc()
         print("partcheck: error: unexpected, see above. This is a bug in partcheck", file=sys.stderr)

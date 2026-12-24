@@ -43,18 +43,18 @@ partcheck = "partcheck.cli:main"
 partcheck = "partcheck.pytest_plugin"
 
 [dependency-groups]
-dev = ["build>=1", "jsonschema>=4", "mypy>=1.15", "psutil>=6", "pytest>=8", "ruff>=0.9", "types-pyyaml>=6"]
+dev = ["build>=1", "jsonschema>=4", "mypy>=1.15", "psutil>=6", "pytest>=8", "pytest-xdist>=3.6", "ruff>=0.9", "types-pyyaml>=6"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/partcheck"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "examples", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE"]
+include = ["src", "tests", "benchmarks", "docs", "examples", "scripts", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers -p pytester"
-markers = ["solver: needs Gmsh and CalculiX to be installed"]
+markers = ["solver: needs Gmsh and CalculiX to be installed", "gmsh: needs Gmsh to be installed"]
 
 [tool.ruff]
 line-length = 110

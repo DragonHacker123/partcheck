@@ -63,11 +63,11 @@ length, and partcheck converts it.
 
 | Name | Yield, MPa | E, MPa | Yield is the minimum from |
 |---|---|---|---|
-| `steel-s235` | 235 | 210 000 | EN 10025-2, up to 16 mm thick |
-| `steel-s355` | 355 | 210 000 | EN 10025-2, up to 16 mm thick |
-| `stainless-304` | 205 | 193 000 | ASTM A240 |
-| `aluminium-6061-t6` | 240 | 68 900 | ASTM B209M |
-| `titanium-ti6al4v` | 828 | 113 800 | ASTM B265 Grade 5, annealed |
+| `aluminium-6061-t6` | 240 | 68 900 | ASTM B209M, minimum 0.2% yield strength of 6061-T6 sheet and plate; sheet and plate; not within about 25 mm of a weld |
+| `stainless-304` | 205 | 193 000 | ASTM A240, minimum 0.2% yield strength of type 304, annealed; annealed only; cold working raises the yield strength |
+| `steel-s235` | 235 | 210 000 | EN 10025-2, minimum yield strength ReH for a nominal thickness up to 16 mm; up to 16 mm thick |
+| `steel-s355` | 355 | 210 000 | EN 10025-2, minimum yield strength ReH for a nominal thickness up to 16 mm; up to 16 mm thick |
+| `titanium-ti6al4v` | 828 | 113 800 | ASTM B265, minimum 0.2% yield strength of grade 5, annealed; annealed only |
 
 `partcheck materials` lists all their properties. An unknown name is an error; there is never
 a default material. For any other, give all five of these:

@@ -87,6 +87,7 @@ class Report:
     reaction_force_n: tuple[float, float, float] | None
     stopped_because: str
     warnings: tuple[str, ...]
+    part_size_mm: tuple[float, float, float]
     tool_versions: dict[str, str]
 
     def to_dict(self) -> dict[str, Any]:
@@ -104,6 +105,8 @@ class Report:
             lines.append(f"  safety factor: {self.safety_factor:.3g}")
         elif self.levels[-1].peak_von_mises_mpa is not None:
             lines.append("  safety factor: unknown, because the peak stress did not settle")
+        # Seeing the size is the only way to notice a STEP file in the wrong unit.
+        lines.append("  part: {:.5g} x {:.5g} x {:.5g} mm".format(*self.part_size_mm))
         lines += [f"  {used}" for used in (*self.fixtures, *self.loads)]
         lines.append(f"  meshes: {len(self.levels)}, stopped because {self.stopped_because}")
         for level in self.levels:

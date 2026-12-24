@@ -17,6 +17,7 @@ from partcheck import (
     MeshError,
     PressureLoad,
     Requirements,
+    SelectionError,
     Settings,
     Spec,
     SpecError,
@@ -151,6 +152,7 @@ def test_problems_with_no_solution_are_errors(bar):
 def test_warnings(bar):
     yielding = check(bar, clamped("xmin", "xmax", (0, 0, -200), max_displacement_mm=100))
     assert any("above yield" in warning for warning in yielding.warnings)
+    assert yielding.verdict is Verdict.INCONCLUSIVE  # it used to pass
     assert not any("clamp" in warning for warning in yielding.warnings)
     unused = check(bar, clamped("xmin", "xmax", DOWN, min_frequency_hz=1))
     assert any("not used" in warning for warning in unused.warnings)
@@ -179,9 +181,9 @@ def test_the_report_names_the_faces_and_doubts_a_point_that_is_not_on_one(bar):
     assert right.to_dict()["loads"][0]["faces"][0]["centre_mm"] == pytest.approx([100, 5, 2.5])
     assert not any("not on a face" in warning for warning in right.warnings)
 
-    in_metres = run((0.1, 0.005, 0.0025))
-    assert "force of (0, 0, -20) N: plane at (50, 5, 0)" in str(in_metres)
-    assert any("(0.1, 0.005, 0.0025) mm is not on a face" in warning for warning in in_metres.warnings)
+    # In metres instead of mm. It used to be only a warning, on the face at (50, 5, 0).
+    with pytest.raises(SelectionError, match=r"\(0.1, 0.005, 0.0025\) mm is not on a face"):
+        run((0.1, 0.005, 0.0025))
 
 
 def test_a_peak_on_a_clamp_is_pointed_out(tmp_path):

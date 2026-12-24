@@ -1,0 +1,18 @@
+title = "Stainless steel 304, annealed"
+limits = "annealed only; cold working raises the yield strength"
+
+[youngs_modulus]
+value = "193 GPa"
+source = "ASM Material Data Sheet, AISI Type 304, https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MQ304A, the lower end of its range"
+
+[poissons_ratio]
+value = 0.29
+source = "ASM Material Data Sheet, AISI Type 304, https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MQ304A"
+
+[density]
+value = "7900 kg/m3"
+source = "ATI data sheet 302/304/304L/305, 0.285 lb/in3, https://www.atimaterials.com/Products/Documents/datasheets/stainless-specialty-steel/austenitic/ati_302_304_304l_305_tds_en2_v1.pdf"
+
+[yield_strength]
+value = "205 MPa"
+source = "ASTM A240, minimum 0.2% yield strength of type 304, annealed"

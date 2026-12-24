@@ -81,7 +81,14 @@ jobs:
       - run: python -m pip install .[mcp] --group dev
       - name: Check the tools that will be tested
         run: partcheck doctor
-      - run: python -m pytest -v --durations=10
+      - run: python -m pytest -v -n auto --durations=15
+        env:
+          PARTCHECK_BENCHMARK_TABLE: benchmarks.md
+      - name: Show how close the benchmarks came
+        if: always()
+        shell: bash
+        run: |
+          { echo "| Benchmark | Case | Compared | Ratio | Allowed |"; echo "|---|---|---|---|---|"; sort benchmarks.md; } | tee -a "$GITHUB_STEP_SUMMARY"
       # What a user would do first, with the installed package and the real solver.
       - run: partcheck run examples/bracket.partcheck.yaml
       - run: python -m pytest -v examples

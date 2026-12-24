@@ -1,9 +1,11 @@
 """The strength test: mesh, solve, refine until the answer settles, judge."""
 
+import contextlib
 import dataclasses
 import math
+import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from os import PathLike
 from pathlib import Path
@@ -11,12 +13,12 @@ from pathlib import Path
 import numpy as np
 
 from . import ccx, loads
-from .errors import MeshError, SelectionError, SpecError
-from .geometry import Part, distance_off, face_info, load_step, select_faces, singular_edges
+from .errors import MeshError, PartcheckError, SelectionError, SolverError, SpecError
+from .geometry import Part, distance_off, face_info, held_sideways, load_step, select_faces, singular_edges
 from .mesh import Floats, Ints, Mesh, mesh_part
 from .report import CheckResult, FacesUsed, MeshLevel, Report, Verdict
 from .settings import MIN_LEVELS, Settings
-from .spec import FaceSelector, ForceLoad, PressureLoad, Spec
+from .spec import Axis, FaceSelector, ForceLoad, PressureLoad, Spec
 from .tools import Tool, find_ccx, find_gmsh
 
 # A mesh only counts if it has this many times the nodes of the one before.
@@ -62,7 +64,8 @@ def check(
     carried out. A result that cannot be trusted is ``Verdict.INCONCLUSIVE``.
 
     ``work_dir`` keeps the meshes, solver input and logs for inspection. By
-    default they go in a temporary folder and are deleted.
+    default they go in a temporary folder and are deleted. Two checks cannot use
+    the same folder at once.
 
     ``on_progress`` is called with a line of text before each slow step.
     """
@@ -71,13 +74,35 @@ def check(
     run = _Run(part, spec, settings, find_gmsh(), find_ccx(), on_progress or _ignore)
     if work_dir is not None:
         Path(work_dir).mkdir(parents=True, exist_ok=True)
-        return run.execute(Path(work_dir).resolve())
+        with _sole_use(Path(work_dir).resolve()) as chosen:
+            return run.execute(chosen)
     with tempfile.TemporaryDirectory(prefix="partcheck-", ignore_cleanup_errors=True) as folder:
         return run.execute(Path(folder).resolve())
 
 
 def _ignore(message: str) -> None:
     pass
+
+
+@contextlib.contextmanager
+def _sole_use(folder: Path) -> Iterator[Path]:
+    """Keep a second check out of the folder, or each could read the other's results.
+
+    The system drops the lock when the process ends, however it ends.
+    """
+    with (folder / "partcheck.lock").open("a") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise PartcheckError(f"another check is using {folder}. Give each its own work_dir") from error
+        yield folder
 
 
 class _Run:
@@ -97,6 +122,11 @@ class _Run:
             _select(part, fixture.faces, f"fixtures[{i}]") for i, fixture in enumerate(spec.fixtures)
         ]
         self.load_faces = [_select(part, load.faces, f"loads[{i}]") for i, load in enumerate(spec.loads)]
+        self.held: dict[int, set[Axis]] = {}
+        for fixture, faces in zip(spec.fixtures, self.fixture_faces, strict=True):
+            for face in faces:
+                self.held.setdefault(face, set()).update(fixture.axes)
+        self.clamped = {face for face, axes in self.held.items() if held_sideways(part, face, axes)}
         fixed_faces = [face for faces in self.fixture_faces for face in faces]
         self.singular_edges = singular_edges(part, fixed_faces)
         self.stress = _Quantity(settings.stress_tolerance)
@@ -169,6 +199,9 @@ class _Run:
             peak = int(result.von_mises.argmax())
             peak_stress = float(result.von_mises[peak])
             displacement = float(np.linalg.norm(result.displacements, axis=1).max())
+            if not (peak_stress > 0 and displacement > 0):
+                # Zero would meet any limit, and always looks settled.
+                raise SolverError("CalculiX found no stress or no movement, though the part is loaded")
             level = dataclasses.replace(
                 level,
                 peak_von_mises_mpa=peak_stress,
@@ -196,11 +229,8 @@ class _Run:
         return np.array(sorted(pairs), dtype=np.int64)
 
     def _on_clamp(self, mesh: Mesh, node: int) -> bool:
-        """Whether the node is on a face held in all three directions."""
-        return any(
-            len(fixture.axes) == 3 and any((mesh.face_triangles[face] == node).any() for face in faces)
-            for fixture, faces in zip(self.spec.fixtures, self.fixture_faces, strict=True)
-        )
+        """Whether the node is on a face that is held sideways, not just supported."""
+        return any((mesh.face_triangles[face] == node).any() for face in self.clamped)
 
     def _forces(self, mesh: Mesh, fixed: Ints) -> Floats:
         total = np.zeros_like(mesh.nodes)
@@ -210,12 +240,32 @@ class _Run:
                 forces = loads.total_force_forces(mesh, triangles, load.force_n)
             else:
                 forces = loads.pressure_forces(mesh, triangles, load.pressure_mpa)
+            self._refuse_held(mesh, number, faces, forces)
             carried = forces.copy()
             carried[fixed[:, 0], fixed[:, 1]] = 0
             if np.abs(carried).sum() < 1e-9 * np.abs(forces).sum():
                 raise SpecError(f"loads[{number}] acts only on fixed faces, so it does not load the part")
             total += forces
         return total
+
+    def _refuse_held(self, mesh: Mesh, number: int, faces: list[int], forces: Floats) -> None:
+        """Raise if a loaded face is held against its load.
+
+        The support would take that share of the load, and the part would look
+        stronger than it is.
+        """
+        for face in faces:
+            for axis in sorted(self.held.get(face, ())):
+                pushes = np.abs(forces[np.unique(mesh.face_triangles[face]), "xyz".index(axis)]).sum()
+                if pushes > 1e-6 * np.abs(forces).sum():
+                    everything = len(faces) == 1 and self.held[face] == {"x", "y", "z"}
+                    raise SpecError(
+                        f"loads[{number}] acts only on fixed faces, so it does not load the part"
+                        if everything
+                        else f"loads[{number}] pushes along {axis} on a face that is held along {axis} "
+                        f"(number {face} in the list of faces), so the support would take that load instead "
+                        "of the part. Leave the face out of the load, or do not hold it"
+                    )
 
     def _settled(self) -> bool:
         needs = self.spec.requirements
@@ -233,7 +283,12 @@ class _Run:
             name = f"safety factor of at least {needs.min_safety_factor:g} (peak von Mises stress)"
             checks.append(judge(name, self.stress, limit, "MPa", hint=self._stress_hint()))
         if needs.max_displacement_mm is not None:
-            checks.append(judge("maximum displacement", self.displacement, needs.max_displacement_mm, "mm"))
+            moved = judge("maximum displacement", self.displacement, needs.max_displacement_mm, "mm")
+            if moved.verdict is Verdict.PASS and self._yields():
+                # The part gives way, so it moves further than a linear analysis says.
+                reason = "The stress is above yield, so the part would move further than this."
+                moved = dataclasses.replace(moved, verdict=Verdict.INCONCLUSIVE, reason=reason)
+            checks.append(moved)
         if needs.min_frequency_hz is not None:
             checks.append(
                 judge("first natural frequency", self.frequency, needs.min_frequency_hz, "Hz", at_least=True)
@@ -262,8 +317,16 @@ class _Run:
             reaction_force_n=_triple(static.reaction_force) if static else None,
             stopped_because=stopped_because,
             warnings=tuple(self._warnings()),
+            part_size_mm=_triple(np.subtract(self.part.upper, self.part.lower)),
             tool_versions={"gmsh": self.gmsh.version(), "ccx": self.ccx.version()},
         )
+
+    def _yields(self) -> bool:
+        """Whether the peak stress is above yield on each of the last meshes.
+
+        Not only the finest: at a sharp corner, any load gets there in the end.
+        """
+        return min(self.stress.values[-MIN_LEVELS:]) > self.spec.material.yield_strength_mpa
 
     def _stress_hint(self) -> str:
         last = self.levels[-1]
