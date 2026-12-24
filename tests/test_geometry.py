@@ -171,10 +171,13 @@ def test_a_file_cut_short_never_gives_a_part(tmp_path):
 
 
 def test_shapes_that_enclose_nothing_are_errors(tmp_path):
-    bow_tie = bd.Face(bd.Wire.make_polygon([(0, 0), (10, 10), (10, 0), (0, 10)]))
-    crossed = bd.Solid.extrude(bow_tie, bd.Vector(0, 0, 5))
-    with pytest.raises(GeometryError, match="invalid solid"):
-        load_step(save(crossed, tmp_path))
+    # The halves of a bow tie cancel. The kernel calls the solid valid, and whether its volume is
+    # exactly zero or a little more depends on the points and the processor.
+    for corners in ([(0, 0), (10, 10), (10, 0), (0, 10)], [(0, 0), (30, 10), (10, 0), (0, 10)]):
+        bow_tie = bd.Face(bd.Wire.make_polygon(corners))
+        crossed = bd.Solid.extrude(bow_tie, bd.Vector(0, 0, 5))
+        with pytest.raises(GeometryError, match="invalid solid"):
+            load_step(save(crossed, tmp_path))
     five_sides = bd.Shell(box(10, 10, 10).faces()[:5])
     with pytest.raises(GeometryError, match="no solid"):
         load_step(save(five_sides, tmp_path))

@@ -33,6 +33,7 @@ _SIDE_TOL = 1e-2
 # Parts of a STEP file that describe how it looks, or notes on it. CAD programs
 # often write these badly, and the shape does not depend on them.
 _NOT_SHAPE = ("StepVisual_", "StepDimTol_", "StepAP", "StepKinematics_", "StepFEA_", "StepElement_")
+_NO_VOLUME = 1e-10  # relative to the area times the diagonal
 _SOLID_KINDS = ("StepShape_ManifoldSolidBrep", "StepShape_BrepWithVoids", "StepShape_FacetedBrep")
 # suggest_selectors rounds points to 0.001 mm, which moves them by less than this.
 _ROUNDING_MM = 1e-3
@@ -73,10 +74,12 @@ def load_step(path: str | PathLike[str]) -> Part:
     solid = solids[0]
     if len(shape.faces()) != len(solid.faces()):
         raise GeometryError(f"{path.name} contains loose surfaces as well as the solid")
-    if not solid.is_valid or solid.volume <= 0:
+    box = solid.bounding_box()
+    # Rounding can turn a volume of nothing into a tiny one.
+    least = _NO_VOLUME * solid.area * math.dist(_xyz(box.min), _xyz(box.max))
+    if not solid.is_valid or solid.volume <= least:
         raise GeometryError(f"{path.name} contains an invalid solid; repair it in your CAD tool")
 
-    box = solid.bounding_box()
     return Part(
         solid=solid,
         faces=tuple(solid.faces()),

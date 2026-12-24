@@ -28,4 +28,6 @@ def cases() -> list[Case]:
         loads=(PressureLoad(faces=FaceSelector(kind="sphere", radius_mm=INNER), pressure_mpa=PRESSURE),),
         requirements=Requirements(min_safety_factor=1, max_displacement_mm=1),
     )
-    return [Case("shell", eighth, spec, compare, Settings(stress_tolerance=0.01))]
+    return [
+        Case("shell", eighth, spec, compare, Settings(stress_tolerance=0.01, displacement_tolerance=0.002))
+    ]

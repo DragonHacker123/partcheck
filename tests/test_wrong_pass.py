@@ -8,6 +8,7 @@ import re
 import sys
 import threading
 
+import build123d as bd
 import numpy as np
 import pytest
 from helpers import STEEL, at, box, clamped, save
@@ -302,3 +303,13 @@ def test_a_mesh_too_coarse_to_use_is_left_out(bar, fake, monkeypatch, bad):
         report = check(bar, STRONG)
         assert report.verdict is Verdict.PASS and len(report.levels) == 3
         assert [level.size_mm for level in report.levels] == sizes[bad:]
+
+
+@pytest.mark.gmsh
+def test_a_solid_that_crosses_itself_is_an_error(fake, tmp_path):
+    """The CAD kernel calls this one valid, with a volume of 500. Gmsh cannot fill it."""
+    fake()
+    lopsided = bd.Face(bd.Wire.make_polygon([(0, 0), (10, 10), (10, 0), (0, 30)]))
+    part = save(bd.Solid.extrude(lopsided, bd.Vector(0, 0, 5)), tmp_path)
+    with pytest.raises(MeshError):
+        check(part, clamped("zmin", "zmax", DOWN, min_safety_factor=1), FEW)

@@ -12,5 +12,5 @@ stress. The bore moves outwards by pa/E(b³ - a³) x [(1 - 2ν)a³ + (1 + ν)b³
 
 ## Tolerance
 
-The model is the exact problem, so only the mesh error remains: the 1% that the stress is asked to settle to, and 0.2% for
-displacement. Unlike the cylinder, this tests a pressure on a surface that curves in two directions.
+The model is the exact problem, so only the mesh error remains: the 1% that the stress is asked to settle to, and
+the 0.2% that the displacement is. Unlike the cylinder, this tests a pressure on a surface that curves in two directions.
