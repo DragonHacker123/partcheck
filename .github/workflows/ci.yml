@@ -82,7 +82,8 @@ jobs:
         run: sudo apt-get install -y gmsh
 
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install .[mcp] --group dev
+      # The newest cryptography has no wheel for Intel Macs, and takes five minutes to build there.
+      - run: python -m pip install --prefer-binary .[mcp] --group dev
       - name: Check the tools that will be tested
         run: partcheck doctor
       - name: Test
