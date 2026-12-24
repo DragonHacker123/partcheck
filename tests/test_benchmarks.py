@@ -27,7 +27,7 @@ def _cases():
 
 
 @pytest.mark.solver
-@pytest.mark.parametrize(("name", "case"), _cases())
+@pytest.mark.parametrize(("name", "case"), list(_cases()))
 def test_benchmark(name, case, tmp_path):
     from harness import Result
 
