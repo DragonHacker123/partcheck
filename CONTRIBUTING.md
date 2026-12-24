@@ -6,6 +6,8 @@ For anything larger, open an issue first.
 partcheck gives people answers about whether a part is strong enough. So a number needs a
 source, a tolerance needs a reason, and "inconclusive" is better than a guess.
 
+By contributing, you agree that your work is released under the project's [MIT licence](LICENSE).
+
 ## Setting up
 
 Install [Gmsh and CalculiX](README.md#installing-gmsh-and-calculix), then:

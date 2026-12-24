@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Strength-test CAD parts: a STEP file and a spec in, a pass, fail or inconclusive verdict out."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 # Gmsh and CalculiX are external programs under copyleft licences. They are not
 # dependencies here on purpose: see "Installing Gmsh and CalculiX" in the README.
 keywords = ["cad", "calculix", "fea", "finite-element", "gmsh", "mcp", "step", "stress"]
@@ -47,7 +49,7 @@ dev = ["build>=1", "jsonschema>=4", "mypy>=1.15", "psutil>=6", "pytest>=8", "ruf
 packages = ["src/partcheck"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "examples", "README.md", "CHANGELOG.md", "CONTRIBUTING.md"]
+include = ["src", "tests", "docs", "examples", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

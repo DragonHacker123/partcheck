@@ -308,3 +308,8 @@ pytest
 Tests that need Gmsh and CalculiX are skipped if either is missing. Set
 `PARTCHECK_REQUIRE_SOLVERS=1`, as CI does, to make that an error.
 [CHANGELOG.md](https://github.com/opensourcedragon/partcheck/blob/main/CHANGELOG.md) lists what has changed.
+
+## Licence
+
+partcheck is under the [MIT licence](https://github.com/opensourcedragon/partcheck/blob/main/LICENSE).
+Gmsh and CalculiX have licences of their own: see [Installing](#installing-gmsh-and-calculix).
