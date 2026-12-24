@@ -27,6 +27,14 @@ _ANGLE_TOL_DEG = 1.0
 # far tighter than any real feature.
 _POSITION_TOL = 1e-5
 _RADIUS_TOL = 1e-4
+# A side of the bounding box is never thicker than this share of the part, or the
+# top of a very thin sheet would include its bottom.
+_SIDE_TOL = 1e-2
+# Parts of a STEP file that describe how it looks, or notes on it. CAD programs
+# often write these badly, and the shape does not depend on them.
+_NOT_SHAPE = ("StepVisual_", "StepDimTol_", "StepAP", "StepKinematics_", "StepFEA_", "StepElement_")
+_NO_VOLUME = 1e-10  # relative to the area times the diagonal
+_SOLID_KINDS = ("StepShape_ManifoldSolidBrep", "StepShape_BrepWithVoids", "StepShape_FacetedBrep")
 # suggest_selectors rounds points to 0.001 mm, which moves them by less than this.
 _ROUNDING_MM = 1e-3
 
@@ -52,6 +60,7 @@ def load_step(path: str | PathLike[str]) -> Part:
     path = Path(path)
     if not path.is_file():
         raise GeometryError(f"STEP file not found: {path}")
+    _refuse_damage(path)
     try:
         shape = bd.import_step(path)
     except Exception as error:  # the kernel raises many unrelated types
@@ -65,10 +74,12 @@ def load_step(path: str | PathLike[str]) -> Part:
     solid = solids[0]
     if len(shape.faces()) != len(solid.faces()):
         raise GeometryError(f"{path.name} contains loose surfaces as well as the solid")
-    if not solid.is_valid or solid.volume <= 0:
+    box = solid.bounding_box()
+    # Rounding can turn a volume of nothing into a tiny one.
+    least = _NO_VOLUME * solid.area * math.dist(_xyz(box.min), _xyz(box.max))
+    if not solid.is_valid or solid.volume <= least:
         raise GeometryError(f"{path.name} contains an invalid solid; repair it in your CAD tool")
 
-    box = solid.bounding_box()
     return Part(
         solid=solid,
         faces=tuple(solid.faces()),
@@ -77,6 +88,32 @@ def load_step(path: str | PathLike[str]) -> Part:
         volume=solid.volume,
         area=solid.area,
     )
+
+
+def _refuse_damage(path: Path) -> None:
+    """Raise an error if part of the file is missing or cannot be understood.
+
+    The CAD kernel carries on without whatever it could not read. That can lose
+    a solid without a word, or crash the whole process, so look before asking it
+    to build any shapes.
+    """
+    reader = STEPControl_Reader()
+    if reader.ReadFile(str(path)) != IFSelect_ReturnStatus.IFSelect_RetDone:
+        raise GeometryError(f"cannot read {path.name} as STEP: it is damaged, cut short or not a STEP file")
+    model = reader.WS().Model()
+    solids = 0
+    for number in range(1, model.NbEntities() + 1):
+        kind = model.Value(number).DynamicType().Name()
+        if model.IsErrorEntity(number) and not kind.startswith(_NOT_SHAPE):
+            raise GeometryError(
+                f"{path.name} is damaged: its {kind.split('_', 1)[-1]} refers to something that is "
+                "missing or wrong. Export the part again"
+            )
+        solids += kind in _SOLID_KINDS
+    if solids > 1:
+        raise GeometryError(
+            f"{path.name} must contain exactly one solid, found {solids} solids; assemblies are not supported"
+        )
 
 
 def refuse_external_files(path: str | PathLike[str]) -> None:
@@ -104,6 +141,8 @@ def select_faces(part: Part, selector: FaceSelector) -> list[int]:
     matches = [i for i, face in enumerate(part.faces) if _matches(part, face, selector)]
     if selector.nearest_mm is not None and matches:
         matches = [_nearest(part, matches, selector.nearest_mm)]
+        if selector.criteria().keys() == {"nearest_mm"}:  # nothing else says which face is meant
+            _refuse_point_off_plane(part, matches[0], selector.nearest_mm)
 
     described = ", ".join(f"{name}={value}" for name, value in selector.criteria().items())
     if not matches:
@@ -120,6 +159,38 @@ def distance_off(part: Part, index: int, point: tuple[float, float, float]) -> f
     """How far a point is from a face, or 0 if it is on it to within a rounded coordinate."""
     distance = part.faces[index].distance_to(bd.Vector(*point))
     return distance if distance > _ROUNDING_MM + _POSITION_TOL * part.diagonal else 0.0
+
+
+def _refuse_point_off_plane(part: Part, index: int, point: tuple[float, float, float]) -> None:
+    """Raise if the point is above or below the flat face that it chose.
+
+    Such a point is a slip, often in its unit, and there is always some face
+    that is nearest. A point in the plane may be in a hole in the face, and one
+    off a curved face may be on its axis: those are sensible ways to point.
+    """
+    face = part.faces[index]
+    if face.geom_type != bd.GeomType.PLANE:
+        return
+    height = abs((bd.Vector(*point) - face.center(bd.CenterOf.MASS)).dot(face.normal_at()))
+    if height > _ROUNDING_MM + _POSITION_TOL * part.diagonal:
+        raise SelectionError(
+            "the point ({:g}, {:g}, {:g}) mm is not on a face. ".format(*point)
+            + f"The nearest, number {index}, is flat and {height:.3g} mm away. Check the point and its unit. "
+            f"The part's faces are:\n{describe_faces(part)}"
+        )
+
+
+def held_sideways(part: Part, index: int, axes: Iterable[str]) -> bool:
+    """Whether holding a face along these axes stops it from sliding or shrinking.
+
+    That is true of anything but a flat face held along its own normal, which is
+    a frictionless support or a symmetry plane.
+    """
+    face = part.faces[index]
+    if face.geom_type != bd.GeomType.PLANE:
+        return True
+    normal = _xyz(face.normal_at())
+    return any(abs(normal["xyz".index(axis)]) < math.cos(math.radians(_ANGLE_TOL_DEG)) for axis in axes)
 
 
 def singular_edges(part: Part, fixture_faces: Iterable[int]) -> list[bd.Edge]:
@@ -263,7 +334,8 @@ def _lies_on_side(part: Part, face: bd.Face, side: str) -> bool:
     axis = "xyz".index(side[0])
     limit = (part.lower if side.endswith("min") else part.upper)[axis]
     box = face.bounding_box()
-    tolerance = _POSITION_TOL * part.diagonal
+    thickness = part.upper[axis] - part.lower[axis]
+    tolerance = min(_POSITION_TOL * part.diagonal, _SIDE_TOL * thickness)
     return all(abs(tuple(corner)[axis] - limit) <= tolerance for corner in (box.min, box.max))
 
 

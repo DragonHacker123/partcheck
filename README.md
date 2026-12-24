@@ -20,7 +20,8 @@ partcheck run bracket.partcheck.yaml
 ```
 
 Use it from the [command line](#the-command-line), in [pytest](#pytest), from
-[Python](#from-python), or let an AI agent use it over [MCP](#ai-agents-mcp).
+[Python](#from-python), in [GitHub Actions](#github-actions), or let an AI agent use it over
+[MCP](#ai-agents-mcp).
 
 **It does not replace review by a qualified engineer.** It covers one solid part, linear
 static analysis and natural frequencies, and a pass means only that. Read the
@@ -57,13 +58,16 @@ static analysis and natural frequencies, and a pass means only that. Read the
      maximum displacement: pass: 0.2968 mm (+/- 0.0011), limit 0.5 mm. Settled to within 0.4%.
      first natural frequency: pass: 781 Hz (+/- 2.1), limit 200 Hz. Settled to within 0.3%.
      safety factor: 8.41
+     part: 50 x 20 x 50 mm
      held along x, y, z: plane at (3, 10, 50)
      force of (0, 0, -100) N: plane at (29.983, 10, 6)
      pressure of 0.5 MPa: cylinder at (38, 10, 3)
      ...
    ```
 
-5. Copy [the example](https://github.com/opensourcedragon/partcheck/blob/main/examples/bracket.partcheck.yaml) and change it to suit your part.
+5. Look at the other [examples](https://github.com/opensourcedragon/partcheck/tree/main/examples): a shelf bracket and a
+   pressure cap made with build123d, and a lever made with CadQuery. Each has the script that made it.
+6. Copy [the example](https://github.com/opensourcedragon/partcheck/blob/main/examples/bracket.partcheck.yaml) and change it to suit your part.
    [docs/check-files.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/check-files.md) describes every key.
 
 ## Installing
@@ -90,11 +94,12 @@ them or install them for you. It runs them as separate programs.
 
 | | Gmsh | CalculiX |
 |---|---|---|
-| Debian, Ubuntu | `pip install gmsh` and `sudo apt install libglu1-mesa`, or `sudo apt install gmsh` | `sudo apt install calculix-ccx` |
+| Ubuntu 24.04 or newer | `pip install gmsh` and `sudo apt install libgl1 libglu1-mesa libgomp1 libxcursor1 libxft2 libxinerama1`, or `sudo apt install gmsh` | `sudo apt install calculix-ccx` |
+| Other Linux | `pip install gmsh`; it needs the same libraries | your distribution's package, or `conda install -c conda-forge calculix` |
 | macOS | `pip install gmsh` | `conda install -c conda-forge calculix` |
 | Windows | `pip install gmsh` | `conda install -c conda-forge calculix` |
 
-partcheck looks for each program in this order:
+Debian 13 has no CalculiX package, so use conda there. partcheck looks for each program in this order:
 
 1. The environment variable `PARTCHECK_CCX` or `PARTCHECK_GMSH`, if it is set. A
    value that does not point to a program is an error; nothing else is tried.
@@ -157,6 +162,35 @@ An **inconclusive** result fails the test. To get a warning instead, run pytest 
 `--partcheck-inconclusive=warn`, or set `partcheck_inconclusive = "warn"` in your pytest
 configuration. If a part passes but its report has warnings, pytest shows them in its
 warnings summary. If Gmsh or CalculiX is missing, every check is an error, never a skip.
+
+## GitHub Actions
+
+This runs every `*.partcheck.yaml` in your repository, on every push. Nothing else needs installing:
+
+```yaml
+# .github/workflows/partcheck.yml
+name: partcheck
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  parts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opensourcedragon/partcheck@main
+```
+
+It writes a table of results to the job summary, and marks each part that did not pass. Until there
+is a release, put the full commit ID in place of `main`, so that the version cannot change by itself.
+
+| Input | Default | |
+|---|---|---|
+| `specs` | `**/*.partcheck.yaml` | paths or patterns, one on each line; one that matches nothing is an error |
+| `inconclusive` | `fail` | `warn` lets the job go on, with a warning |
+
+The outputs are `verdict`, and `json` with the path of the full results. It also runs on Windows,
+but Linux is the quickest. On macOS it is not confirmed to work yet.
 
 ## AI agents (MCP)
 
@@ -259,23 +293,28 @@ in theory that stress is infinite. Model the fillet that the real part has.
 The largest mesh is 100 000 nodes unless you change it, with `settings` in a check file or
 `Settings` in Python. That took 80 s and 2.3 GB of memory for a small bracket.
 
-## Benchmarks
+## Validation
 
-Whole checks, from STEP file to report, against textbook solutions. "Ratio" is partcheck's
-result over theory.
+Whole checks, from STEP file to report, against published solutions. "Ratio" is partcheck's
+result over the reference.
 
 | Problem | Compared | Ratio | Allowed |
 |---|---|---|---|
-| Block in uniform tension | stress | 0.99999 | 1 ± 0.00005 |
-| Cantilever, ν = 0 | tip deflection | 0.99995 | 0.999 to 1.001 |
-| Cantilever, ν = 0.3 | tip deflection | 0.9919 | 0.975 to 1.001 |
-| Cantilever, ν = 0.3 | first frequency | 1.0022 | 0.998 to 1.007 |
-| Thick cylinder, internal pressure | peak von Mises stress | 1.0035 | 1 ± 0.01 |
-| Plate with a hole | peak stress | 1.0089 | 1 ± 0.03 |
+| Bar in tension | stress | 1.0000 | 0.99995 to 1.00005 |
+| Cantilever deflection, ν = 0.0 | tip deflection | 1.0000 | 0.999 to 1.001 |
+| Cantilever deflection, ν = 0.3 | tip deflection | 0.9919 | 0.9746 to 1.001 |
+| Simply supported beam | peak stress | 1.0003 | 0.99 to 1.01 |
+| Plate with a hole | peak stress | 1.0089 | 0.97 to 1.03 |
+| Thick cylinder under pressure | peak von Mises stress | 1.0035 | 0.99 to 1.01 |
+| Thick sphere under pressure | peak von Mises stress | 1.0008 | 0.99 to 1.01 |
+| Cantilever frequency, ν = 0.0 | first frequency | 0.9996 | 0.998 to 1.001 |
+| Cantilever frequency, ν = 0.3 | first frequency | 1.0022 | 0.998 to 1.0074 |
+| NAFEMS LE1, elliptic membrane | stress along the edge at D | 0.9971 | 0.97 to 1.03 |
 
-[docs/benchmarks.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/benchmarks.md) has the full table and says why each tolerance is
-what it is. These are simple shapes. They show that the numbers are right for the problem
-posed, not that the problem posed is your real one.
+These are simple shapes. They show that the numbers are right for the problem posed, not that the
+problem posed is your real one. [docs/validation.md](https://github.com/opensourcedragon/partcheck/blob/main/docs/validation.md)
+has the full table, the bad input and broken solvers that were tried, the ways to a wrong pass that were
+found and closed, and what is not covered.
 
 ## Limitations
 

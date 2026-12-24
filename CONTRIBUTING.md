@@ -32,49 +32,60 @@ Without `PARTCHECK_REQUIRE_SOLVERS`, tests that need a missing solver are skippe
 
 ## Adding a material
 
-1. Add a `Material` to `BUILTIN_MATERIALS` in `src/partcheck/materials.py`:
+A material is one file. The tests find it by themselves.
 
-   ```python
-   (
-       Material(
-           name="steel-s275",
-           youngs_modulus_mpa=210_000,
-           poissons_ratio=0.30,
-           density_kg_m3=7850,
-           yield_strength_mpa=275,
-           source="EN 10025-2 minimum yield for thickness up to 16 mm; EN 1993-1-1 constants",
-       ),
-   )
+1. Copy one of the files in `src/partcheck/materials_data/` and change it. The file's name is the material's name. This is
+   the start of `steel-s355.toml`:
+
+   ```toml
+   title = "Structural steel S355 (EN 10025-2)"
+   limits = "up to 16 mm thick"
+
+   [youngs_modulus]
+   value = "210 GPa"
+   source = "EN 1993-1-1:2005, clause 3.2.6"
    ```
 
-2. Add its name to the list in `src/partcheck/partcheck-v1.schema.json`.
-3. Add a row to the table in `docs/check-files.md`.
-4. Add a line to `CHANGELOG.md`.
+   `poissons_ratio`, `density` and `yield_strength` follow in the same way. Every value needs a `source` of its own.
+2. Run `python scripts/sync_materials.py`. It copies the new material into the schema for editors and the table in
+   `docs/check-files.md`.
+3. Add a line to `CHANGELOG.md` under "Added".
+4. Run `pytest tests/test_docs.py`. It needs no solver.
 
-`pytest tests/test_docs.py` checks that you did not miss a place.
-
-**The source is what gets reviewed.** It must be a standard, or a producer's or public
-handbook's data that a reviewer can look up. In the pull request, give the edition, the table or clause, and a
+**The sources are what gets reviewed.** Each must be a standard, or a producer's or public
+handbook's data that a reviewer can look up. Give the edition, the table or clause, and a
 link if there is one. Shop pages, wikis and AI answers are not sources.
 
 - **Yield strength** is the *minimum* that the standard specifies, not a typical value. For metals
   without a clear yield point, use the 0.2% proof stress.
 - **The name** includes the condition, because it changes the yield strength: `-t6`, not just `6061`.
-- **`source`** says which limits apply, such as thickness or temper. If yield falls with
+- **`limits`** says what the yield strength applies to, such as thickness or temper. If yield falls with
   thickness, give the value for the thinnest range and say so.
 - **It must suit the method**: a ductile metal, the same in all directions. Cast iron, plastics,
   composites and 3D-printed materials do not, because partcheck compares von Mises stress with yield.
 
 ## Adding a benchmark
 
-A benchmark is a problem whose answer is known without partcheck.
+A benchmark is a problem whose answer is known without partcheck. It is one folder in `benchmarks/`, with two files. The
+tests find it by themselves.
 
-1. Add a test to `tests/test_benchmarks.py`. Build the part with build123d in the test, run `check` and
-   compare the result with the formula. Compute the reference in the test rather than pasting a number.
-2. Add a row to the table in `docs/benchmarks.md` with the ratio you got, and a paragraph on the tolerance.
-3. In the pull request, give the **reference solution**: the formula, where it is published (book, edition,
-   equation or page; or the number of a NAFEMS benchmark), and what it
-   assumes.
+1. Copy a folder that is like yours, such as `benchmarks/thick-cylinder/`, and name it after the problem.
+2. Change `benchmark.py`. Its function `cases()` returns one or more `Case`s, each with a part, a spec and a function that
+   compares the result with the theory. Compute the reference from its formula rather than pasting a number. Everything
+   you can import from `harness` is described in `benchmarks/harness.py`.
+3. Change `README.md`. It needs three headings:
+   - **Problem**: the shape, how it is held and loaded.
+   - **Reference**: the formula, where it is published (book, edition, equation or page; or the number of a NAFEMS
+     benchmark), and what it assumes.
+   - **Tolerance**: why the limits are what they are.
+4. Run it, which needs both solvers. `-s` shows the ratios:
+
+   ```bash
+   pytest -s tests/test_benchmarks.py -k name-of-your-folder
+   ```
+
+   Without the solvers, the same command still checks your README, and CI does the rest when you open the pull request.
+5. Add its rows to the table in `docs/validation.md`, and a line to `CHANGELOG.md` under "Added".
 
 **Give a reason for the tolerance.** It is the sum of effects that you can name and bound, such as what the
 formula leaves out, and the mesh error that you asked the check to settle to. Do not run the test

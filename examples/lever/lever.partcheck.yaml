@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/opensourcedragon/partcheck/main/src/partcheck/partcheck-v1.schema.json
+#
+# A lever pressed onto a shaft, pulled sideways by a pin in its eye.
+# Made with CadQuery: see part.py.
+
+version: 1
+part: lever.step
+material: steel-s355
+
+fix: {radius: 10 mm, count: 1}  # the shaft
+load: {faces: {radius: 5 mm, count: 1}, force: [0, -400, 0]}  # the pin
+
+require:
+  safety_factor: ">= 2.5"
+  max_displacement: "<= 0.5 mm"
+  first_frequency: ">= 200 Hz"

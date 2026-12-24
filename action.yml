@@ -1,0 +1,74 @@
+name: partcheck
+description: Strength-test CAD parts. Runs your *.partcheck.yaml files with Gmsh and CalculiX, and writes a job summary.
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  specs:
+    description: The check files to run. Paths or patterns such as parts/**/*.partcheck.yaml, one on each line.
+    default: "**/*.partcheck.yaml"
+  inconclusive:
+    description: What to do if a result is too uncertain to call, "fail" or "warn". It is never reported as a pass.
+    default: fail
+
+outputs:
+  verdict:
+    description: The worst of all the verdicts. One of pass, inconclusive, fail or error.
+    value: ${{ steps.run.outputs.verdict }}
+  json:
+    description: Path of a file with the full results, as partcheck run --json prints them.
+    value: ${{ steps.run.outputs.json }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      id: python
+      with:
+        python-version: "3.12"
+        update-environment: false # the job's own Python stays as it was
+
+    - name: Install CalculiX (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq calculix-ccx libgl1 libglu1-mesa libgomp1 libxcursor1 libxft2 libxinerama1
+
+    - name: Install CalculiX (macOS, Windows)
+      if: runner.os != 'Linux'
+      id: conda
+      uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+      with:
+        environment-name: partcheck-calculix
+        create-args: --channel conda-forge calculix
+        init-shell: none
+        generate-run-shell: false # else using this action twice in a job fails at clean-up
+
+    - name: Install partcheck and Gmsh
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        SOURCE: ${{ github.action_path }}
+      run: |
+        "$PYTHON" -m venv "$RUNNER_TEMP/partcheck"
+        bin="$RUNNER_TEMP/partcheck/bin"
+        if [ "$RUNNER_OS" = Windows ]; then bin="$RUNNER_TEMP/partcheck/Scripts"; fi
+        "$bin/python" -m pip install --quiet --disable-pip-version-check "$SOURCE" gmsh
+
+    - name: Run the checks
+      id: run
+      shell: bash
+      env:
+        SPECS: ${{ inputs.specs }}
+        INCONCLUSIVE: ${{ inputs.inconclusive }}
+        SOURCE: ${{ github.action_path }}
+        CONDA: ${{ steps.conda.outputs.environment-path }}
+      run: |
+        bin="$RUNNER_TEMP/partcheck/bin"
+        case "$RUNNER_OS" in
+          Windows) bin="$RUNNER_TEMP/partcheck/Scripts"; export PARTCHECK_CCX="$CONDA\\Library\\bin\\ccx.exe" ;;
+          macOS) export PARTCHECK_CCX="$CONDA/bin/ccx" ;;
+        esac
+        "$bin/python" "$SOURCE/action/run.py"

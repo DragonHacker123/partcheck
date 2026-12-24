@@ -50,10 +50,11 @@
       "anyOf": [
         {
           "enum": [
-            "steel-s235",
-            "steel-s355",
-            "stainless-304",
             "aluminium-6061-t6",
+            "stainless-304",
+            "steel-s235",
+            "steel-s275",
+            "steel-s355",
             "titanium-ti6al4v"
           ]
         },

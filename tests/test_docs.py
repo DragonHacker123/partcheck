@@ -2,6 +2,7 @@
 
 import json
 import re
+import runpy
 import tomllib
 from importlib.resources import files
 from pathlib import Path
@@ -12,6 +13,7 @@ import partcheck
 from partcheck import BUILTIN_MATERIALS
 
 ROOT = Path(__file__).parent.parent
+VALUES = ("youngs_modulus", "poissons_ratio", "density", "yield_strength")
 
 
 def test_every_material_is_in_the_schema():
@@ -37,6 +39,23 @@ def test_every_material_is_documented_with_a_source(material):
         material.youngs_modulus_mpa,
     ]
     assert material.source != "supplied in the spec" and len(material.source) > 10
+
+
+def test_the_schema_and_docs_are_in_step_with_the_material_files():
+    sync = runpy.run_path(str(ROOT / "scripts" / "sync_materials.py"))
+    for path, update in ((sync["SCHEMA"], sync["schema"]), (sync["DOCS"], sync["docs"])):
+        text = path.read_text(encoding="utf-8")
+        assert update(text) == text, "run: python scripts/sync_materials.py"
+
+
+def test_every_value_of_every_material_has_its_own_source():
+    paths = list((ROOT / "src" / "partcheck" / "materials_data").iterdir())
+    assert sorted(path.stem for path in paths) == sorted(BUILTIN_MATERIALS)
+    for path in paths:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        assert data.keys() == {"title", "limits", *VALUES}, path.name
+        for key in VALUES:
+            assert data[key].keys() == {"value", "source"} and len(data[key]["source"]) > 10, (path.name, key)
 
 
 def test_links_between_documents_work():

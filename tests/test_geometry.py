@@ -1,3 +1,7 @@
+import re
+import subprocess
+import sys
+
 import build123d as bd
 import pytest
 from helpers import CORNER, box, bracket, save
@@ -41,7 +45,7 @@ def test_assemblies_and_files_without_a_solid_are_errors(tmp_path):
             save(bd.Compound(children=[box(1, 1, 1), bd.Pos(0, 0, 5) * bd.Face.make_rect(1, 1)]), tmp_path)
         )
     (tmp_path / "junk.step").write_text("this is not a STEP file")
-    with pytest.raises(GeometryError, match="no solid"):
+    with pytest.raises(GeometryError, match=r"cannot read junk\.step as STEP: it is damaged"):
         load_step(tmp_path / "junk.step")
     with pytest.raises(GeometryError, match="not found"):
         load_step(tmp_path / "missing.step")
@@ -99,3 +103,94 @@ def test_a_fixture_that_ends_on_a_smooth_surface_is_singular_at_its_outline(tmp_
     (outline,) = singular_edges(part, halves[:1])
     assert pytest.approx(10) == outline.center(bd.CenterOf.MASS).Z
     assert singular_edges(part, halves) == []
+
+
+def test_a_point_off_a_flat_face_needs_another_criterion(plate):
+    """There is always a nearest face, so a point in the wrong unit would choose one."""
+    with pytest.raises(SelectionError, match=r"\(0.03, 0.01, 0.0025\) mm is not on a face.*Check the point"):
+        select_faces(plate, FaceSelector(nearest_mm=(0.03, 0.01, 0.0025)))
+    select_faces(plate, FaceSelector(nearest_mm=(10, 10, 2.5)))  # on the axis of the hole
+
+
+def test_a_side_of_a_thin_sheet_is_one_face(tmp_path):
+    """The tolerance follows the part's size, which here is far larger than its thickness."""
+    sheet = load_step(save(box(1000, 1000, 0.01), tmp_path))
+    assert len(select_faces(sheet, FaceSelector(at="zmax"))) == 1
+
+
+@pytest.fixture(scope="module")
+def two_solids(tmp_path_factory):
+    both = bd.Compound(children=[box(10, 10, 10), bd.Pos(30, 0, 0) * box(10, 10, 10)])
+    return save(both, tmp_path_factory.mktemp("two")).read_text()
+
+
+def without(text: str, kind: str, number: int) -> str:
+    """The file without one of its entities of this kind, as a bad export or transfer leaves it."""
+    lines = text.splitlines(keepends=True)
+    found = [i for i, line in enumerate(lines) if re.match(rf"#\d+ = {kind}\(", line)]
+    return "".join(lines[: found[number]] + lines[found[number] + 1 :])
+
+
+@pytest.mark.parametrize(
+    ("kind", "number"),
+    [("MANIFOLD_SOLID_BREP", 0), ("CLOSED_SHELL", 1), ("VERTEX_POINT", 0), ("VERTEX_POINT", -1)],
+)
+def test_a_solid_that_cannot_be_read_is_not_dropped(two_solids, tmp_path, kind, number):
+    """The CAD kernel reads the other one and says nothing."""
+    path = tmp_path / "damaged.step"
+    path.write_text(without(two_solids, kind, number))
+    with pytest.raises(GeometryError, match=r"damaged\.step is damaged: .* missing or wrong"):
+        load_step(path)
+
+
+def test_a_solid_that_the_file_does_not_place_is_not_dropped(two_solids, tmp_path):
+    path = tmp_path / "unplaced.step"
+    path.write_text(without(two_solids, "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", 0))
+    with pytest.raises(GeometryError, match="found 2 solids"):
+        load_step(path)
+
+
+@pytest.mark.parametrize("kind", ["VECTOR", "DIRECTION", "CARTESIAN_POINT", "CLOSED_SHELL"])
+def test_a_missing_line_is_an_error_not_a_crash(tmp_path, kind):
+    """Without a VECTOR, the CAD kernel ends the whole process with a segmentation fault."""
+    text = save(box(10, 10, 10), tmp_path).read_text()
+    path = tmp_path / "damaged.step"
+    path.write_text(without(text, kind, 3 if kind != "CLOSED_SHELL" else 0))
+    code = f"from partcheck.geometry import load_step; load_step({str(path)!r})"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 1 and "GeometryError" in done.stderr
+
+
+def test_a_file_cut_short_never_gives_a_part(tmp_path):
+    text = save(box(10, 10, 10), tmp_path).read_text()
+    path = tmp_path / "cut.step"
+    for tenths in range(10):
+        path.write_text(text[: len(text) * tenths // 10])
+        with pytest.raises(GeometryError, match=r"cannot read cut\.step as STEP"):
+            load_step(path)
+
+
+def test_shapes_that_enclose_nothing_are_errors(tmp_path):
+    # The halves of a bow tie cancel. The kernel calls the solid valid, and whether its volume is
+    # exactly zero or a little more depends on the points and the processor.
+    for corners in ([(0, 0), (10, 10), (10, 0), (0, 10)], [(0, 0), (30, 10), (10, 0), (0, 10)]):
+        bow_tie = bd.Face(bd.Wire.make_polygon(corners))
+        crossed = bd.Solid.extrude(bow_tie, bd.Vector(0, 0, 5))
+        with pytest.raises(GeometryError, match="invalid solid"):
+            load_step(save(crossed, tmp_path))
+    five_sides = bd.Shell(box(10, 10, 10).faces()[:5])
+    with pytest.raises(GeometryError, match="no solid"):
+        load_step(save(five_sides, tmp_path))
+
+
+@pytest.mark.parametrize("size", [1e-4, 1e-2, 1e4, 1e6])
+def test_parts_of_any_size_can_be_read(tmp_path, size):
+    part = load_step(save(box(size, 2 * size, 3 * size), tmp_path))
+    assert part.volume == pytest.approx(6 * size**3) and len(part.faces) == 6
+    assert len(select_faces(part, FaceSelector(at="zmax"))) == 1
+
+
+def test_paths_with_spaces_and_accents(tmp_path):
+    folder = tmp_path / "pièces à tester (été)"
+    folder.mkdir()
+    assert load_step(save(box(1, 1, 1), folder)).volume == pytest.approx(1)

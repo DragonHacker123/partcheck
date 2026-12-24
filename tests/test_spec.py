@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import pytest
@@ -149,3 +150,22 @@ def test_selector_values_are_checked():
 def test_settings_cannot_be_loosened_until_the_check_means_nothing(bad):
     with pytest.raises(SpecError):
         Settings(**bad)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("youngs_modulus_mpa", 210e9, "stiffer than diamond"),  # Pa
+        ("youngs_modulus_mpa", 30e6, "stiffer than diamond"),  # psi
+        ("youngs_modulus_mpa", 210, "which no metal reaches"),  # GPa
+        ("yield_strength_mpa", 235e6, "which no metal reaches"),  # Pa
+        ("yield_strength_mpa", 36e3, "which no metal reaches"),  # psi
+        ("density_kg_m3", 7.85, "not that of a metal"),  # g/cm3
+        ("density_kg_m3", 7.85e-9, "not that of a metal"),  # t/mm3
+        ("density_kg_m3", 490, "not that of a metal"),  # lb/ft3
+    ],
+)
+def test_a_material_in_the_wrong_unit_is_an_error(field, value, message):
+    """Each of these, taken at face value, makes a part look stronger, stiffer or lighter, or is absurd."""
+    with pytest.raises(SpecError, match=message):
+        dataclasses.replace(get_material("steel-s235"), **{field: value})

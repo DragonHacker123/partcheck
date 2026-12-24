@@ -78,7 +78,8 @@ def solve_static(
     applied = forces.sum(axis=0)
     reaction = at_fixtures - on_fixed_nodes
     # Compare with the sum of magnitudes: balanced loads can have no net force.
-    if np.abs(applied + reaction).max() > _BALANCE_TOL * np.abs(forces).sum():
+    # Written so that a NaN fails too.
+    if not np.abs(applied + reaction).max() <= _BALANCE_TOL * np.abs(forces).sum():
         raise SolverError(f"reactions {reaction} do not balance the applied force {applied}")
     return StaticResult(displacements, von_mises(stress), applied, reaction)
 

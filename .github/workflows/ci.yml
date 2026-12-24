@@ -34,11 +34,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-latest, python: "3.12", gmsh: pip }
-          - { name: "Linux, Gmsh from apt", os: ubuntu-24.04, python: "3.13", gmsh: apt }
-          - { name: macOS, os: macos-latest, python: "3.12", gmsh: pip }
-          - { name: "macOS, Intel", os: macos-15-intel, python: "3.12", gmsh: pip }
-          - { name: Windows, os: windows-latest, python: "3.12", gmsh: pip }
+          # The slow tests run beside the others, except on Macs, which are often in short supply.
+          - { name: Linux, os: ubuntu-latest, python: "3.12", gmsh: pip, tests: most }
+          - { name: "Linux, physics", os: ubuntu-latest, python: "3.12", gmsh: pip, tests: physics }
+          - { name: "Linux, Gmsh from apt", os: ubuntu-24.04, python: "3.13", gmsh: apt, tests: most }
+          - { name: "Linux, Gmsh from apt, physics", os: ubuntu-24.04, python: "3.13", gmsh: apt, tests: physics }
+          - { name: macOS, os: macos-latest, python: "3.12", gmsh: pip, tests: all }
+          - { name: "macOS, Intel", os: macos-15-intel, python: "3.12", gmsh: pip, tests: all }
+          - { name: Windows, os: windows-latest, python: "3.12", gmsh: pip, tests: most }
+          - { name: "Windows, physics", os: windows-latest, python: "3.12", gmsh: pip, tests: physics }
     env:
       # Without this, a failed solver install would skip the benchmarks quietly.
       PARTCHECK_REQUIRE_SOLVERS: "1"
@@ -52,7 +56,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y calculix-ccx libglu1-mesa
+          sudo apt-get install -y calculix-ccx libgl1 libglu1-mesa libgomp1 libxcursor1 libxft2 libxinerama1
 
       - name: Install CalculiX (macOS, Windows)
         if: runner.os != 'Linux'
@@ -78,13 +82,92 @@ jobs:
         run: sudo apt-get install -y gmsh
 
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install .[mcp] --group dev
+      # The newest cryptography has no wheel for Intel Macs, and takes five minutes to build there.
+      - run: python -m pip install --prefer-binary .[mcp] --group dev
       - name: Check the tools that will be tested
         run: partcheck doctor
-      - run: python -m pytest -v --durations=10
+      - name: Test
+        shell: bash
+        env:
+          PARTCHECK_BENCHMARK_TABLE: benchmarks.md
+          SLOW: tests/test_benchmarks.py tests/test_physics.py
+        run: |
+          case "${{ matrix.tests }}" in
+            most) chosen="tests $(printf -- '--ignore=%s ' $SLOW)" ;;
+            physics) chosen="$SLOW" ;;
+            all) chosen=tests ;;
+          esac
+          python -m pytest -v -n auto --dist worksteal --durations=15 $chosen
+      - name: Show how close the benchmarks came
+        if: always() && matrix.tests != 'most'
+        shell: bash
+        run: |
+          { echo "| Benchmark | Case | Compared | Ratio | Allowed |"; echo "|---|---|---|---|---|"; sort benchmarks.md; } | tee -a "$GITHUB_STEP_SUMMARY"
       # What a user would do first, with the installed package and the real solver.
       - run: partcheck run examples/bracket.partcheck.yaml
-      - run: python -m pytest -v examples
+        if: matrix.tests != 'physics'
+      - run: python -m pytest -v -n auto examples
+        if: matrix.tests != 'physics'
+
+  action:
+    name: GitHub Action, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the examples, as another project would
+        id: good
+        uses: ./
+        with:
+          specs: |
+            examples/**/*.partcheck.yaml
+      - name: Make a check that the bracket cannot meet
+        shell: bash
+        run: |
+          mkdir weak
+          sed 's/part: bracket.step/part: ..\/examples\/bracket.step/; s/">= 2"/">= 50"/' \
+            examples/bracket.partcheck.yaml > weak/weak.partcheck.yaml
+      - id: weak
+        uses: ./
+        continue-on-error: true
+        with:
+          specs: weak/*.yaml
+      - name: The first must pass and the second must fail
+        shell: bash
+        run: |
+          test "${{ steps.good.outputs.verdict }}" = pass
+          test "${{ steps.weak.outputs.verdict }}" = fail
+          test "${{ steps.weak.outcome }}" = failure
+
+  quickstart:
+    name: README from scratch
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04 # has none of the libraries that GitHub's own images come with
+    steps:
+      # Only what the README says for Ubuntu, after Python and git. There is no sudo here.
+      - run: apt-get update && apt-get install -y python3-venv git
+      - uses: actions/checkout@v7
+      - run: apt-get install -y libgl1 libglu1-mesa libgomp1 libxcursor1 libxft2 libxinerama1 calculix-ccx
+      - run: python3 -m venv /tmp/new && /tmp/new/bin/pip install . && /tmp/new/bin/pip install gmsh
+      - run: /tmp/new/bin/partcheck doctor
+      - run: /tmp/new/bin/partcheck inspect examples/bracket.step
+      - run: /tmp/new/bin/partcheck run examples/bracket.partcheck.yaml
+
+  cadquery:
+    name: CadQuery example
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install . cadquery pytest
+      - run: python -c "import cadquery" # or its test would be skipped
+      - run: python -m pytest -v -rs tests/test_examples.py
 
   package:
     name: Package

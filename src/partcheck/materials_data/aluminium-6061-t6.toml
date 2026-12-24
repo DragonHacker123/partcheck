@@ -1,0 +1,18 @@
+title = "Aluminium 6061-T6"
+limits = "sheet and plate; not within about 25 mm of a weld"
+
+[youngs_modulus]
+value = "68.9 GPa"
+source = "ASM Material Data Sheet, Aluminum 6061-T6, https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MA6061T6"
+
+[poissons_ratio]
+value = 0.33
+source = "ASM Material Data Sheet, Aluminum 6061-T6, https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MA6061T6"
+
+[density]
+value = "2700 kg/m3"
+source = "ASM Material Data Sheet, Aluminum 6061-T6, https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MA6061T6"
+
+[yield_strength]
+value = "240 MPa"
+source = "ASTM B209M, minimum 0.2% yield strength of 6061-T6 sheet and plate"

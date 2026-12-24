@@ -9,7 +9,7 @@ import build123d as bd
 import numpy as np
 from numpy.typing import NDArray
 
-from .errors import MeshError
+from .errors import CoarseMeshError, MeshError
 from .geometry import Part
 from .tools import Tool, run
 
@@ -135,7 +135,12 @@ def mesh_part(
         newline="\n",
     )
     writes = ["part.msh", "surfaces.txt", *(["refined.txt"] if refined_edges else [])]
-    run(gmsh, ["-", "part.geo"], folder, timeout_s, MeshError, writes)
+    try:
+        run(gmsh, ["-", "part.geo"], folder, timeout_s, MeshError, writes)
+    except MeshError as error:
+        if "Optimization failed" in str(error):  # Gmsh could not straighten out its curved elements
+            raise CoarseMeshError(str(error)) from error
+        raise
 
     if refined_edges:
         found = float((folder / "refined.txt").read_text(encoding="ascii"))
@@ -192,7 +197,7 @@ def mesh_volume(mesh: Mesh) -> float:
         jacobian = np.einsum("eni,nj->eij", coordinates, _tet10_gradients(bary))
         determinant = np.linalg.det(jacobian)
         if determinant.min() <= 0:
-            raise MeshError("the mesh contains inverted elements")
+            raise CoarseMeshError("the mesh contains inverted elements")
         total += float(determinant.sum()) / 24
     return total
 
