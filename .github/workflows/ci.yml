@@ -142,6 +142,20 @@ jobs:
           test "${{ steps.weak.outputs.verdict }}" = fail
           test "${{ steps.weak.outcome }}" = failure
 
+  quickstart:
+    name: README from scratch
+    runs-on: ubuntu-latest
+    container: debian:trixie # has none of the libraries that GitHub's own images come with
+    steps:
+      # Only what the README says for Debian, after Python and git. There is no sudo here.
+      - run: apt-get update && apt-get install -y python3-venv git
+      - uses: actions/checkout@v7
+      - run: apt-get install -y libglu1-mesa calculix-ccx
+      - run: python3 -m venv /tmp/new && /tmp/new/bin/pip install . && /tmp/new/bin/pip install gmsh
+      - run: /tmp/new/bin/partcheck doctor
+      - run: /tmp/new/bin/partcheck inspect examples/bracket.step
+      - run: /tmp/new/bin/partcheck run examples/bracket.partcheck.yaml
+
   cadquery:
     name: CadQuery example
     runs-on: ubuntu-latest
